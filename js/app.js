@@ -9,7 +9,7 @@
 
   /* Bumped by hand on each deploy, so a screenshot of the More sheet says which
      build a phone is actually running — a Home Screen install caches hard. */
-  const BUILD = '2026-12-05b';
+  const BUILD = '2026-12-05d';
 
   const App = {
     BUILD: BUILD,
@@ -197,12 +197,14 @@
       const probe = U.el('div', {
         style: {
           position: 'fixed', top: '0', left: '0', width: '1px', visibility: 'hidden',
+          paddingTop: 'env(safe-area-inset-top, 0px)',
           paddingBottom: 'env(safe-area-inset-bottom, 0px)', height: '100lvh'
         }
       });
       document.body.appendChild(probe);
       const cs = getComputedStyle(probe);
       const inset = parseFloat(cs.paddingBottom) || 0;
+      const insetTop = parseFloat(cs.paddingTop) || 0;
       const large = probe.getBoundingClientRect().height;
       probe.remove();
 
@@ -210,6 +212,16 @@
       const hidden = Math.max(0, Math.round(large - viewport));
       const usable = Math.max(0, Math.round(inset - hidden));
       document.documentElement.style.setProperty('--sab', usable + 'px');
+
+      /* Some Home Screen installs report no top inset even though the status bar
+         is drawn over the page, which puts the clock on top of the title. Hold a
+         floor that clears it on any iPhone, and cap it so an odd value cannot
+         grow the header without limit. */
+      const installed = matchMedia('(display-mode: standalone)').matches ||
+        matchMedia('(display-mode: fullscreen)').matches ||
+        window.navigator.standalone === true;
+      const top = Math.min(80, installed ? Math.max(insetTop, 50) : insetTop);
+      document.documentElement.style.setProperty('--sat', Math.round(top) + 'px');
       return usable;
     },
 
@@ -596,6 +608,8 @@
 
     /* ── toolbar ────────────────────────────────────────────────────── */
     bindToolbar() {
+      /* The logo is a quiet place to put the layout readout — one tap, no digging. */
+      U.$('.brand').addEventListener('click', () => Mobile.toggleDiagOverlay());
       U.$('#btnUndo').onclick = () => Store.undo();
       U.$('#btnRedo').onclick = () => Store.redo();
       U.$('#btnAddText').onclick = () => this.addText();

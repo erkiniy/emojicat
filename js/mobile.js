@@ -184,44 +184,59 @@
     },
 
     /** Which build this device is running, and the numbers the layout depends on. */
+    diagText() {
+      const probe = U.el('div', {
+        style: {
+          position: 'fixed', top: '0', left: '0', width: '1px', visibility: 'hidden',
+          height: '100lvh', paddingTop: 'env(safe-area-inset-top,0px)',
+          paddingBottom: 'env(safe-area-inset-bottom,0px)'
+        }
+      });
+      document.body.appendChild(probe);
+      const cs = getComputedStyle(probe);
+      const lvh = Math.round(probe.getBoundingClientRect().height);
+      const envT = Math.round(parseFloat(cs.paddingTop) || 0);
+      const envB = Math.round(parseFloat(cs.paddingBottom) || 0);
+      probe.remove();
+
+      const R = n => Math.round(n);
+      const rootCS = getComputedStyle(document.documentElement);
+      const b = document.body.getBoundingClientRect();
+      const top = U.$('.topbar').getBoundingClientRect();
+      const bar = this.bar.getBoundingClientRect();
+      const stage = App.stage.getBoundingClientRect();
+      const art = Renderer.holder.getBoundingClientRect();
+
+      return 'build  ' + App.BUILD + '\n' +
+        'screen ' + screen.width + '\u00d7' + screen.height +
+          '  inner ' + window.innerWidth + '\u00d7' + window.innerHeight + '  lvh ' + lvh + '\n' +
+        'env    ' + envT + '/' + envB +
+          '   used ' + rootCS.getPropertyValue('--sat').trim() + '/' + rootCS.getPropertyValue('--sab').trim() + '\n' +
+        'body   ' + R(b.top) + '\u2192' + R(b.bottom) + '\n' +
+        'topbar ' + R(top.top) + '\u2192' + R(top.bottom) + '\n' +
+        'stage  ' + R(stage.top) + '\u2192' + R(stage.bottom) + '\n' +
+        'art    ' + R(art.top) + '\u2192' + R(art.bottom) +
+          '  gap ' + R(art.top - stage.top) + '/' + R(stage.bottom - art.bottom) + '\n' +
+        'bar    ' + R(bar.top) + '\u2192' + R(bar.bottom) + '\n' +
+        'mode   ' + (matchMedia('(display-mode: standalone)').matches ? 'installed' : 'browser') +
+          '  zoom ' + Math.round(Renderer.zoom * 100) + '%';
+    },
+
     diagnostics() {
       const pre = U.el('pre', { class: 'diag' });
-      const fill = () => {
-        const probe = U.el('div', {
-          style: {
-            position: 'fixed', top: '0', left: '0', width: '1px', visibility: 'hidden',
-            height: '100lvh', paddingTop: 'env(safe-area-inset-top,0px)',
-            paddingBottom: 'env(safe-area-inset-bottom,0px)'
-          }
-        });
-        document.body.appendChild(probe);
-        const cs = getComputedStyle(probe);
-        const lvh = Math.round(probe.getBoundingClientRect().height);
-        const insetT = Math.round(parseFloat(cs.paddingTop) || 0);
-        const insetB = Math.round(parseFloat(cs.paddingBottom) || 0);
-        probe.remove();
-
-        const b = document.body.getBoundingClientRect();
-        const bar = this.bar.getBoundingClientRect();
-        const stage = App.stage.getBoundingClientRect();
-        const art = Renderer.holder.getBoundingClientRect();
-        const sab = getComputedStyle(document.documentElement).getPropertyValue('--sab').trim();
-        const R = n => Math.round(n);
-        pre.textContent =
-          'build  ' + App.BUILD + '\n' +
-          'screen ' + screen.width + '\u00d7' + screen.height + '  inner ' + window.innerWidth + '\u00d7' + window.innerHeight + '\n' +
-          'lvh    ' + lvh + '  insets ' + insetT + '/' + insetB + '  --sab ' + sab + '\n' +
-          'body   ' + R(b.top) + '\u2192' + R(b.bottom) + '\n' +
-          'stage  ' + R(stage.top) + '\u2192' + R(stage.bottom) + '\n' +
-          'art    ' + R(art.top) + '\u2192' + R(art.bottom) + '  gap ' +
-            R(art.top - stage.top) + '/' + R(stage.bottom - art.bottom) + '\n' +
-          'bar    ' + R(bar.top) + '\u2192' + R(bar.bottom) + '\n' +
-          'mode   ' + (matchMedia('(display-mode: standalone)').matches ? 'installed' : 'browser') +
-            '  zoom ' + Math.round(Renderer.zoom * 100) + '%';
-      };
-      this._fillDiag = fill;
-      fill();
+      this._fillDiag = () => { pre.textContent = this.diagText(); };
+      this._fillDiag();
       return pre;
+    },
+
+    /** Tap the logo to show the same numbers over the canvas. */
+    toggleDiagOverlay() {
+      if (this._diagBox) { this._diagBox.remove(); this._diagBox = null; return; }
+      this._diagBox = U.el('pre', {
+        class: 'diag diag-float',
+        onclick: () => { this._diagBox.remove(); this._diagBox = null; }
+      }, this.diagText());
+      document.body.appendChild(this._diagBox);
     },
 
     /** Centre of the canvas area the sheets are not covering. */

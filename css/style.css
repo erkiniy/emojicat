@@ -5,6 +5,10 @@
      install the viewport already stops short of the screen, and padding the bar by
      the full inset on top of that leaves a visible dead band. */
   --sab:env(safe-area-inset-bottom,0px);
+  /* Clearance for the status bar. app.js re-measures it and, in a Home Screen
+     install, holds it to a floor that clears the clock on any iPhone — some
+     installs report no top inset at all and the title collides with the time. */
+  --sat:env(safe-area-inset-top,0px);
   --bg:#0e1013;
   --bg-2:#15181d;
   --bg-3:#1b1f26;
@@ -331,7 +335,7 @@ textarea{resize:vertical;min-height:54px;font-family:var(--font)}
   /* ── top bar keeps only identity + export ── */
   .topbar{
     flex:0 0 auto;height:auto;min-height:var(--topbar-h);
-    padding:0 10px;gap:8px;padding-top:env(safe-area-inset-top,0px);
+    padding:0 10px;gap:8px;padding-top:var(--sat);
     box-sizing:content-box;
   }
   .topbar-tools{display:none}
@@ -494,3 +498,10 @@ body.dragging-emoji .sheet-backdrop{pointer-events:none}
   font:10.5px/1.5 var(--mono);color:var(--txt-faint);
   white-space:pre;overflow-x:auto;user-select:text;-webkit-user-select:text;
 }
+.diag-float{
+  position:fixed;left:8px;right:8px;z-index:400;
+  top:calc(var(--sat) + var(--topbar-h) + 8px);
+  background:rgba(4,6,9,.94);border-color:var(--line);color:#9fe8b0;
+  box-shadow:var(--shadow);
+}
+.brand{cursor:pointer}
