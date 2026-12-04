@@ -1,0 +1,6 @@
+.DS_Store
+*.log
+
+# Emoji image packs are downloaded by the user, not checked in (see README)
+assets/emoji/*
+!assets/emoji/PUT-EMOJI-PACK-HERE.txt

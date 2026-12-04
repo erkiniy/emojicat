@@ -1,0 +1,96 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+Emojicat — a browser app for building characters and word art by stacking emoji, text
+and images on a canvas. See [README.md](README.md) for the user-facing feature tour and
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how to extend it.
+
+## The constraint that shapes everything
+
+**It must work by double-clicking `index.html` — `file://`, offline, no build step, no
+dependencies.** Every design decision follows from this:
+
+- **No ES modules.** `file://` blocks them. Each file is an IIFE that hangs one global
+  off `window` (`U`, `Store`, `Renderer`, `Picker`, `Layers`, `Inspector`, `Dialogs`,
+  `Mobile`, `App`, `EmojiRender`). Load order in `index.html` is the dependency order —
+  adding a file means adding a `<script>` tag there.
+- **No `fetch`/XHR at runtime.** `file://` blocks those too. Data is either inlined
+  (`js/emoji-data.js`) or read through `FileReader` from a user-picked file.
+- **No npm, no bundler, no framework, no tests.** Don't introduce any without asking.
+
+## Commands
+
+```bash
+# serve for development (browser caching makes file:// iteration painful)
+python3 -m http.server 8777     # .claude/launch.json runs this as the "emojicat" preview
+
+# the only check in the repo
+node --check js/app.js          # or: for f in js/*.js; do node --check "$f"; done
+```
+
+Caching bites hard while iterating — a plain reload often serves stale JS/CSS. Hard
+reload, or append a query string. **Always verify changes in a real browser**: there is
+no test suite, and most of the logic is canvas geometry and pointer gestures that only
+fail visually.
+
+## Architecture
+
+`Store` owns the document and broadcasts; everything else listens and redraws. There is
+no framework and no two-way binding — panels rebuild themselves from `Store` on events.
+
+| File | Role |
+| --- | --- |
+| `js/store.js` | Document model, selection, undo/redo, localStorage persistence, the event bus |
+| `js/renderer.js` | All canvas painting, the effects pipeline, geometry, hit-testing, PNG export |
+| `js/app.js` | Pointer gestures (move/scale/rotate/marquee/pinch), keyboard, toolbar, image intake |
+| `js/emoji-render.js` | The only code that knows *how* an emoji becomes pixels |
+| `js/picker.js` · `js/layers.js` · `js/inspector.js` · `js/dialogs.js` | The four UI surfaces |
+| `js/mobile.js` | Turns the panels into bottom sheets below the mobile breakpoint |
+| `js/emoji-data.js` | Generated: 1,898 emoji with CLDR names, groups, skin-tone flags |
+
+### Four things that are easy to get wrong
+
+**1. `changed()` vs `touched()`.** `Store.changed()` rebuilds the layers panel and the
+inspector; `Store.touched()` only repaints. Call `touched()` inside a drag — calling
+`changed()` per pointermove destroys the DOM the user is dragging. Gestures snapshot
+history once with `Store.beginAct()` and commit with `Store.endAct()`; one-shot edits
+use `Store.act(fn)`.
+
+**2. Two coordinate spaces.** Doc px (the canvas's own units, what layers store) and
+screen px (CSS px, what pointer events give). `Renderer.toDoc(clientX, clientY)` is the
+only correct bridge. Handle hit-testing happens in *screen* space so handles stay the
+same size at any zoom.
+
+**3. `size` means something different per layer type.** Emoji and text: font pixels.
+Image: width in doc px, with height derived from `iw`/`ih`. `Renderer.localBox(l)`
+normalises this — use it rather than reading `size` directly.
+
+**4. The mobile media query is duplicated.** `@media (max-width:820px),(pointer:coarse)
+and (max-width:900px)` appears in `css/style.css` (twice) and as `MQ` in `js/mobile.js`.
+Change all three together or the layout and `Mobile.on` disagree.
+
+### Canvas tainting
+
+PNG export reads pixels back, so anything drawn must be same-origin. Data URLs (imported
+images) are fine. An **image emoji pack loaded over `file://` taints the canvas and
+breaks export** — that is why the default emoji back-end is the system font and why the
+README tells users to serve the folder when they use a pack.
+
+## Conventions
+
+- British spelling in user-visible strings ("colour", "centre").
+- Comments explain *why*, not *what*; most functions have none, the non-obvious ones have
+  a short block above them.
+- 2-space indent, single quotes, semicolons.
+- No emoji in code comments or commit messages (they are the subject matter, not decoration).
+
+## Regenerating the emoji dataset
+
+`js/emoji-data.js` is generated from the Unicode emoji test file — fully-qualified
+sequences only, skin-tone variants collapsed into their base and flagged. The generator
+is not checked in; it parses `https://unicode.org/Public/emoji/<ver>/emoji-test.txt` into
+`{groups, subgroups, emoji: [char, name, groupIdx, subgroupIdx, toneable?]}`. Only
+regenerate when moving to a newer Unicode version.

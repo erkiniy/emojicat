@@ -1,0 +1,10 @@
+Drop an emoji image pack in this folder to use it instead of the system emoji font.
+
+Noto (Google / Android):
+  https://github.com/googlefonts/noto-emoji  →  copy the contents of svg/ here
+  File names look like: emoji_u1f600.svg, emoji_u1f468_200d_1f469_200d_1f466.svg
+
+Then open Emojicat, press "Emoji set…", choose "Image pack", hit "Test for 😀"
+to confirm the path, and Apply. Missing files fall back to the system font.
+
+See README.md ("Using Google (Android) emoji later") for the file:// export caveat.

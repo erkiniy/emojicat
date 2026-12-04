@@ -1,0 +1,569 @@
+/*
+ * Canvas rendering + geometry.
+ *
+ * Every layer is drawn as:   translate(x,y) → rotate → scale(sx*flip, sy*flip) → draw centred.
+ * Geometry helpers return doc-space coordinates; the overlay converts them to screen space.
+ */
+(function (global) {
+  'use strict';
+
+  const HANDLE = 7;          // half-size of a transform handle, in screen px
+  const ROT_GAP = 26;        // distance of the rotate handle above the box, screen px
+  const RING = 16;           // silhouette copies used to draw a sticker outline
+
+  /* Reused scratch canvases for the effects that need an offscreen pass. */
+  const scratch = [0, 1, 2].map(() => document.createElement('canvas'));
+  function scratchAt(i, w, h) {
+    const c = scratch[i];
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    else c.getContext('2d').clearRect(0, 0, w, h);
+    return c;
+  }
+  /* Decoded bitmaps, keyed by their data URL. */
+  const bitmaps = new Map();
+  function bitmap(src, onLoad) {
+    if (!src) return null;
+    let rec = bitmaps.get(src);
+    if (rec) return rec.ok ? rec.img : null;
+    const img = new Image();
+    rec = { img: img, ok: false };
+    bitmaps.set(src, rec);
+    img.onload = () => { rec.ok = true; if (onLoad) onLoad(); };
+    img.onerror = () => { rec.ok = false; };
+    img.src = src;
+    return null;
+  }
+
+  function rgba(hex, a) {
+    const h = (hex || '#000000').replace('#', '');
+    const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+
+  const R = {
+    board: null, overlay: null, holder: null,
+    bctx: null, octx: null,
+    zoom: 1, autoFit: true, touchMode: false, dpr: Math.min(window.devicePixelRatio || 1, 2),
+    guides: [],              // {type:'v'|'h', at:number} drawn while dragging
+    marquee: null,           // {x0,y0,x1,y1} in doc space
+
+    init(board, overlay, holder) {
+      this.board = board; this.overlay = overlay; this.holder = holder;
+      this.bctx = board.getContext('2d');
+      this.octx = overlay.getContext('2d');
+      EmojiRender.onReady(() => this.paint());
+    },
+
+    /* ── sizing ─────────────────────────────────────────────────────── */
+    resize() {
+      const d = Store.doc, z = this.zoom, dpr = this.dpr;
+      const cssW = Math.round(d.width * z), cssH = Math.round(d.height * z);
+      [this.board, this.overlay].forEach(c => {
+        c.width = Math.round(cssW * dpr);
+        c.height = Math.round(cssH * dpr);
+        c.style.width = cssW + 'px';
+        c.style.height = cssH + 'px';
+      });
+      this.holder.style.width = cssW + 'px';
+      this.holder.style.height = cssH + 'px';
+    },
+
+    setZoom(z, keepAutoFit, noAnchor) {
+      if (!keepAutoFit) this.autoFit = false;
+      if (noAnchor) {
+        this.zoom = U.clamp(z, 0.05, 6);
+        this.resize();
+        this.paint();
+        const l2 = document.getElementById('zoomLabel');
+        if (l2) l2.textContent = Math.round(this.zoom * 100) + '%';
+        return;
+      }
+
+      /* keep whatever was in the middle of the view in the middle */
+      const st = this.holder ? this.holder.parentElement : null;
+      const anchor = p => (st && st['scroll' + p] > st['client' + p])
+        ? (st['scroll' + (p === 'Width' ? 'Left' : 'Top')] + st['client' + p] / 2) / st['scroll' + p]
+        : 0.5;
+      const ax = anchor('Width'), ay = anchor('Height');
+
+      this.zoom = U.clamp(z, 0.05, 6);
+      this.resize();
+      this.paint();
+
+      if (st) {
+        st.scrollLeft = ax * st.scrollWidth - st.clientWidth / 2;
+        st.scrollTop = ay * st.scrollHeight - st.clientHeight / 2;
+      }
+      const lbl = document.getElementById('zoomLabel');
+      if (lbl) lbl.textContent = Math.round(this.zoom * 100) + '%';
+    },
+
+    /** Scale the canvas to the window. Retries while the stage is still laying out. */
+    fit(stage, tries) {
+      this.autoFit = true;
+      const pad = Math.min(56, Math.max(16, stage.clientWidth * 0.07));
+      const w = stage.clientWidth - pad, h = stage.clientHeight - pad;
+      if ((w < 80 || h < 80) && (tries || 0) < 12) {
+        requestAnimationFrame(() => this.fit(stage, (tries || 0) + 1));
+        return;
+      }
+      this.setZoom(Math.min(w / Store.doc.width, h / Store.doc.height, 2), true);
+    },
+
+    /* ── coordinate conversion ──────────────────────────────────────── */
+    toDoc(clientX, clientY) {
+      const r = this.overlay.getBoundingClientRect();
+      return { x: (clientX - r.left) / this.zoom, y: (clientY - r.top) / this.zoom };
+    },
+
+    /* ── per-layer geometry ─────────────────────────────────────────── */
+    textFont(l) {
+      return (l.italic ? 'italic ' : '') + (l.weight || 400) + ' ' + l.size + 'px ' + l.font;
+    },
+
+    textLines(l) { return String(l.text == null ? '' : l.text).split('\n'); },
+
+    /** Unrotated, unscaled size of the layer's artwork, in doc px. */
+    localBox(l) {
+      if (l.type === 'image') {
+        const ratio = (l.ih && l.iw) ? l.ih / l.iw : 1;
+        return { w: Math.max(l.size, 2), h: Math.max(l.size * ratio, 2) };
+      }
+      if (l.type === 'emoji') {
+        const b = EmojiRender.box(l.char, l.size);
+        return { w: Math.max(b.w, 1), h: Math.max(b.h, 1) };
+      }
+      const ctx = this.bctx;
+      ctx.save();
+      ctx.font = this.textFont(l);
+      const lines = this.textLines(l);
+      let w = 0;
+      lines.forEach(line => { w = Math.max(w, this.measureLine(ctx, line, l.tracking || 0)); });
+      ctx.restore();
+      const lh = l.size * 1.16;
+      const pad = (l.stroke || 0);
+      return { w: Math.max(w + pad, 4), h: Math.max(lines.length * lh + pad, 4) };
+    },
+
+    measureLine(ctx, line, tracking) {
+      let w = 0, n = 0;
+      for (const ch of line) { w += ctx.measureText(ch).width; n++; }
+      if (n > 1) w += tracking * (n - 1);
+      return w;
+    },
+
+    /** Final on-canvas size including scale. */
+    size(l) {
+      const b = this.localBox(l);
+      return { w: b.w * (l.sx || 1), h: b.h * (l.sy || 1) };
+    },
+
+    /** The four rotated corners of a layer, doc space, clockwise from top-left. */
+    corners(l) {
+      const s = this.size(l), rad = U.deg2rad(l.rotation || 0);
+      const hw = s.w / 2, hh = s.h / 2;
+      return [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(p => {
+        const c = Math.cos(rad), si = Math.sin(rad);
+        return { x: l.x + p[0] * c - p[1] * si, y: l.y + p[0] * si + p[1] * c };
+      });
+    },
+
+    /** Axis-aligned bounds of one or more layers. */
+    bounds(layers) {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      layers.forEach(l => this.corners(l).forEach(p => {
+        x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y);
+        x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y);
+      }));
+      if (!isFinite(x0)) return null;
+      return { x: x0, y: y0, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+    },
+
+    /** Point → layer id, topmost first. Respects visibility and locks. */
+    hitTest(px, py, opts) {
+      const includeLocked = opts && opts.includeLocked;
+      const layers = Store.doc.layers;
+      for (let i = layers.length - 1; i >= 0; i--) {
+        const l = layers[i];
+        if (!l.visible) continue;
+        if (l.locked && !includeLocked) continue;
+        if (this.pointIn(l, px, py)) return l.id;
+      }
+      return null;
+    },
+
+    pointIn(l, px, py) {
+      const rad = -U.deg2rad(l.rotation || 0);
+      const p = U.rotatePoint(px, py, l.x, l.y, rad);
+      const s = this.size(l);
+      const slack = 2;
+      return Math.abs(p.x - l.x) <= s.w / 2 + slack && Math.abs(p.y - l.y) <= s.h / 2 + slack;
+    },
+
+    layersInRect(r) {
+      const x0 = Math.min(r.x0, r.x1), x1 = Math.max(r.x0, r.x1);
+      const y0 = Math.min(r.y0, r.y1), y1 = Math.max(r.y0, r.y1);
+      return Store.doc.layers.filter(l => {
+        if (!l.visible || l.locked) return false;
+        return this.corners(l).some(p => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1);
+      }).map(l => l.id);
+    },
+
+    /* ── painting ───────────────────────────────────────────────────── */
+    paint() {
+      if (!this.bctx) return;
+      const d = Store.doc, ctx = this.bctx, k = this.zoom * this.dpr;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, this.board.width, this.board.height);
+      ctx.setTransform(k, 0, 0, k, 0, 0);
+
+      this.paintBackground(ctx, false);
+
+      const q = this.zoom * this.dpr;
+      d.layers.forEach(l => { if (l.visible) this.drawLayer(ctx, l, q); });
+      this.paintOverlay();
+    },
+
+    /**
+     * Canvas background: a colour, the transparency checker, and/or an image.
+     * `flat` is for export — it leaves the checkerboard out.
+     */
+    paintBackground(ctx, flat) {
+      const d = Store.doc, bg = d.bg;
+      if (bg.mode === 'transparent') {
+        if (!flat) this.checker(ctx, d.width, d.height);
+      } else {
+        ctx.fillStyle = bg.color || '#000';
+        ctx.fillRect(0, 0, d.width, d.height);
+      }
+      if (bg.mode !== 'image' || !bg.image) return;
+
+      const img = bitmap(bg.image, () => this.paint());
+      if (!img) return;
+      const iw = bg.imageW || img.naturalWidth, ih = bg.imageH || img.naturalHeight;
+      if (!iw || !ih) return;
+
+      ctx.save();
+      ctx.globalAlpha = bg.imageOpacity == null ? 1 : bg.imageOpacity;
+      ctx.beginPath();
+      ctx.rect(0, 0, d.width, d.height);
+      ctx.clip();
+
+      if (bg.fit === 'stretch') {
+        ctx.drawImage(img, 0, 0, d.width, d.height);
+      } else if (bg.fit === 'tile') {
+        const pat = ctx.createPattern(img, 'repeat');
+        if (pat) { ctx.fillStyle = pat; ctx.fillRect(0, 0, d.width, d.height); }
+      } else {
+        const k = bg.fit === 'contain'
+          ? Math.min(d.width / iw, d.height / ih)
+          : Math.max(d.width / iw, d.height / ih);
+        const w = iw * k, h = ih * k;
+        ctx.drawImage(img, (d.width - w) / 2, (d.height - h) / 2, w, h);
+      }
+      ctx.restore();
+    },
+
+    checker(ctx, w, h) {
+      const s = 16;
+      ctx.fillStyle = '#20242b';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#272c35';
+      for (let y = 0; y < h; y += s) {
+        for (let x = ((y / s) % 2) * s; x < w; x += s * 2) ctx.fillRect(x, y, s, s);
+      }
+    },
+
+    /** The artwork itself, centred on the origin, with no effects applied. */
+    drawArt(ctx, l) {
+      if (l.type === 'emoji') { EmojiRender.draw(ctx, l.char, l.size); return; }
+      if (l.type === 'image') { this.drawImage(ctx, l); return; }
+      this.drawText(ctx, l);
+    },
+
+    drawImage(ctx, l) {
+      const b = this.localBox(l);
+      const img = bitmap(l.src, () => this.paint());
+      if (img) {
+        ctx.drawImage(img, -b.w / 2, -b.h / 2, b.w, b.h);
+        return;
+      }
+      ctx.save();                                   /* still decoding */
+      ctx.strokeStyle = 'rgba(255,255,255,.35)';
+      ctx.fillStyle = 'rgba(255,255,255,.06)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 5]);
+      ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h);
+      ctx.strokeRect(-b.w / 2, -b.h / 2, b.w, b.h);
+      ctx.restore();
+    },
+
+    /** CSS filter string for a layer's colour effects, or '' for none. */
+    filterOf(l) {
+      if (!l.fx) return '';
+      const f = Store.fxOf(l), out = [];
+      if (f.hue) out.push('hue-rotate(' + f.hue + 'deg)');
+      if (f.sat !== 100) out.push('saturate(' + f.sat + '%)');
+      if (f.bright !== 100) out.push('brightness(' + f.bright + '%)');
+      if (f.contrast !== 100) out.push('contrast(' + f.contrast + '%)');
+      if (f.gray) out.push('grayscale(' + f.gray + '%)');
+      if (f.invert) out.push('invert(' + f.invert + '%)');
+      if (f.blur) out.push('blur(' + f.blur + 'px)');
+      if (f.shadow || f.shadowX || f.shadowY) {
+        out.push('drop-shadow(' + f.shadowX + 'px ' + f.shadowY + 'px ' + f.shadow + 'px ' + f.shadowColor + ')');
+      }
+      return out.join(' ');
+    },
+
+    /**
+     * Draw one layer.
+     * `q` is device pixels per doc pixel — used to size the offscreen passes
+     * (tint, sticker outline) so they stay sharp when zoomed in or exported.
+     */
+    drawLayer(ctx, l, q) {
+      const f = Store.fxOf(l);
+      ctx.save();
+      ctx.globalAlpha = l.opacity == null ? 1 : l.opacity;
+      if (f.blend && f.blend !== 'source-over') ctx.globalCompositeOperation = f.blend;
+      ctx.translate(l.x, l.y);
+      ctx.rotate(U.deg2rad(l.rotation || 0));
+      ctx.scale((l.sx || 1) * (l.flipX ? -1 : 1), (l.sy || 1) * (l.flipY ? -1 : 1));
+
+      const filter = this.filterOf(l);
+      const offscreen = f.tintAmount > 0 || f.outline > 0;
+
+      if (!offscreen) {
+        if (filter) ctx.filter = filter;
+        this.drawArt(ctx, l);
+      } else {
+        /* keep the buffer sharp for layers that are also scaled up */
+        this.drawComposited(ctx, l, f, filter, (q || 1) * Math.max(l.sx || 1, l.sy || 1));
+      }
+      ctx.restore();
+    },
+
+    /** Tint and sticker-outline need the artwork rendered to a buffer first. */
+    drawComposited(ctx, l, f, filter, q) {
+      const scale = Math.max(0.25, Math.min(q || 1, 8));
+      const box = this.localBox(l);
+      const pad = f.outline + 10;
+      const w = Math.ceil(box.w + pad * 2), h = Math.ceil(box.h + pad * 2);
+      const pw = Math.max(1, Math.ceil(w * scale)), ph = Math.max(1, Math.ceil(h * scale));
+
+      /* 1 — the artwork, tinted */
+      const art = scratchAt(0, pw, ph);
+      const a = art.getContext('2d');
+      a.setTransform(scale, 0, 0, scale, 0, 0);
+      a.translate(w / 2, h / 2);
+      this.drawArt(a, l);
+      if (f.tintAmount > 0) {
+        a.setTransform(1, 0, 0, 1, 0, 0);
+        a.globalCompositeOperation = 'source-atop';
+        a.fillStyle = rgba(f.tint, f.tintAmount);
+        a.fillRect(0, 0, pw, ph);
+        a.globalCompositeOperation = 'source-over';
+      }
+
+      /* 2 — compose the outline ring under it */
+      const out = scratchAt(1, pw, ph);
+      const o = out.getContext('2d');
+      o.setTransform(1, 0, 0, 1, 0, 0);
+      if (f.outline > 0) {
+        const sil = scratchAt(2, pw, ph);
+        const si = sil.getContext('2d');
+        si.setTransform(1, 0, 0, 1, 0, 0);
+        si.drawImage(art, 0, 0);
+        si.globalCompositeOperation = 'source-in';
+        si.fillStyle = f.outlineColor;
+        si.fillRect(0, 0, pw, ph);
+        si.globalCompositeOperation = 'source-over';
+        const r = f.outline * scale;
+        for (let i = 0; i < RING; i++) {
+          const ang = (i / RING) * Math.PI * 2;
+          o.drawImage(sil, Math.cos(ang) * r, Math.sin(ang) * r);
+        }
+      }
+      o.drawImage(art, 0, 0);
+
+      /* 3 — one filtered blit into the real canvas */
+      if (filter) ctx.filter = filter;
+      ctx.drawImage(out, -w / 2, -h / 2, w, h);
+    },
+
+    drawText(ctx, l) {
+      ctx.font = this.textFont(l);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      ctx.miterLimit = 2;
+
+      const lines = this.textLines(l);
+      const lh = l.size * 1.16;
+      const tracking = l.tracking || 0;
+      const y0 = -((lines.length - 1) * lh) / 2;
+
+      lines.forEach((line, i) => {
+        const w = this.measureLine(ctx, line, tracking);
+        let x = -w / 2;
+        const y = y0 + i * lh;
+        if (l.stroke > 0) {
+          ctx.lineWidth = l.stroke;
+          ctx.strokeStyle = l.strokeColor || '#000';
+          let sx = x;
+          for (const ch of line) { ctx.strokeText(ch, sx, y); sx += ctx.measureText(ch).width + tracking; }
+        }
+        ctx.fillStyle = l.color || '#fff';
+        for (const ch of line) { ctx.fillText(ch, x, y); x += ctx.measureText(ch).width + tracking; }
+      });
+    },
+
+    /* ── selection overlay ──────────────────────────────────────────── */
+    paintOverlay() {
+      const ctx = this.octx;
+      if (!ctx) return;
+      const dpr = this.dpr, z = this.zoom, k = z * dpr;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, this.overlay.width, this.overlay.height);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);   // work in CSS px
+
+      const sel = Store.selected();
+
+      /* alignment guides */
+      if (this.guides.length) {
+        ctx.save();
+        ctx.strokeStyle = '#5ac8fa';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 3]);
+        this.guides.forEach(g => {
+          ctx.beginPath();
+          if (g.type === 'v') { ctx.moveTo(g.at * z, 0); ctx.lineTo(g.at * z, Store.doc.height * z); }
+          else { ctx.moveTo(0, g.at * z); ctx.lineTo(Store.doc.width * z, g.at * z); }
+          ctx.stroke();
+        });
+        ctx.restore();
+      }
+
+      if (this.marquee) {
+        const m = this.marquee;
+        ctx.save();
+        ctx.strokeStyle = '#5ac8fa';
+        ctx.fillStyle = 'rgba(90,200,250,.12)';
+        ctx.lineWidth = 1;
+        const x = Math.min(m.x0, m.x1) * z, y = Math.min(m.y0, m.y1) * z;
+        const w = Math.abs(m.x1 - m.x0) * z, h = Math.abs(m.y1 - m.y0) * z;
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeRect(x + .5, y + .5, w, h);
+        ctx.restore();
+      }
+
+      if (!sel.length) return;
+
+      ctx.save();
+      if (sel.length > 1) {
+        /* outline each member faintly, then the shared box */
+        ctx.strokeStyle = 'rgba(255,201,77,.45)';
+        ctx.lineWidth = 1;
+        sel.forEach(l => {
+          const c = this.corners(l);
+          ctx.beginPath();
+          c.forEach((p, i) => i ? ctx.lineTo(p.x * z, p.y * z) : ctx.moveTo(p.x * z, p.y * z));
+          ctx.closePath();
+          ctx.stroke();
+        });
+        const b = this.bounds(sel);
+        this.drawFrame(ctx, [
+          { x: b.x, y: b.y }, { x: b.x + b.w, y: b.y },
+          { x: b.x + b.w, y: b.y + b.h }, { x: b.x, y: b.y + b.h }
+        ], z, true);
+      } else {
+        this.drawFrame(ctx, this.corners(sel[0]), z, false);
+      }
+      ctx.restore();
+    },
+
+    drawFrame(ctx, c, z, multi) {
+      const P = c.map(p => ({ x: p.x * z, y: p.y * z }));
+      ctx.strokeStyle = multi ? '#5ac8fa' : '#ffc94d';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      P.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+      ctx.closePath();
+      ctx.stroke();
+
+      /* rotate stalk, from the top edge midpoint */
+      const topMid = { x: (P[0].x + P[1].x) / 2, y: (P[0].y + P[1].y) / 2 };
+      const dx = P[1].x - P[0].x, dy = P[1].y - P[0].y;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = dy / len, ny = -dx / len;         // outward normal
+      const rot = { x: topMid.x + nx * ROT_GAP, y: topMid.y + ny * ROT_GAP };
+      ctx.beginPath();
+      ctx.moveTo(topMid.x, topMid.y);
+      ctx.lineTo(rot.x, rot.y);
+      ctx.stroke();
+
+      const pts = this.handlePoints(c, z);
+      const grow = this.touchMode ? 2 : 0;
+      ctx.fillStyle = '#12151a';
+      Object.keys(pts).forEach(key => {
+        const p = pts[key];
+        const r = (key === 'rot' ? HANDLE - 1 : HANDLE - 2) + grow;
+        ctx.beginPath();
+        if (key === 'rot') ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        else ctx.rect(p.x - r, p.y - r, r * 2, r * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+    },
+
+    /** Handle positions in *screen* (CSS px) space, keyed by role. */
+    handlePoints(c, z) {
+      const P = c.map(p => ({ x: p.x * z, y: p.y * z }));
+      const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+      const topMid = mid(P[0], P[1]);
+      const dx = P[1].x - P[0].x, dy = P[1].y - P[0].y;
+      const len = Math.hypot(dx, dy) || 1;
+      return {
+        nw: P[0], ne: P[1], se: P[2], sw: P[3],
+        n: topMid, e: mid(P[1], P[2]), s: mid(P[2], P[3]), w: mid(P[3], P[0]),
+        rot: { x: topMid.x + (dy / len) * ROT_GAP, y: topMid.y - (dx / len) * ROT_GAP }
+      };
+    },
+
+    /** Which handle (if any) is under a screen-space point? Fingers get a bigger target. */
+    handleAt(sx, sy) {
+      const slack = this.touchMode ? HANDLE + 12 : HANDLE + 2;
+      const sel = Store.selected();
+      if (!sel.length) return null;
+      let c;
+      if (sel.length > 1) {
+        const b = this.bounds(sel);
+        c = [{ x: b.x, y: b.y }, { x: b.x + b.w, y: b.y }, { x: b.x + b.w, y: b.y + b.h }, { x: b.x, y: b.y + b.h }];
+      } else {
+        c = this.corners(sel[0]);
+      }
+      const pts = this.handlePoints(c, this.zoom);
+      const keys = ['rot', 'nw', 'ne', 'se', 'sw', 'n', 'e', 's', 'w'];
+      for (const k of keys) {
+        const p = pts[k];
+        if (Math.abs(sx - p.x) <= slack && Math.abs(sy - p.y) <= slack) return k;
+      }
+      return null;
+    },
+
+    /* ── export ─────────────────────────────────────────────────────── */
+    exportCanvas(scale, transparent) {
+      const d = Store.doc;
+      const c = document.createElement('canvas');
+      c.width = Math.round(d.width * scale);
+      c.height = Math.round(d.height * scale);
+      const ctx = c.getContext('2d');
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      if (!transparent) this.paintBackground(ctx, true);
+      d.layers.forEach(l => { if (l.visible) this.drawLayer(ctx, l, scale); });
+      return c;
+    }
+  };
+
+  R.HANDLE = HANDLE;
+  global.Renderer = R;
+})(window);

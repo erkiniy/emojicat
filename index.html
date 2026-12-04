@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%90%B1%3C/text%3E%3C/svg%3E">
+<title>Emojicat — emoji character builder</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><span class="brand-mark">🐱</span><span>Emojicat</span></div>
+
+  <div class="doc-name">
+    <input id="docName" type="text" value="Untitled" spellcheck="false" aria-label="Project name">
+  </div>
+
+  <div class="topbar-tools">
+    <button class="btn" id="btnUndo" title="Undo (⌘Z)"><span class="ico">↺</span></button>
+    <button class="btn" id="btnRedo" title="Redo (⇧⌘Z)"><span class="ico">↻</span></button>
+    <span class="sep"></span>
+    <button class="btn" id="btnAddText" title="Add text layer (T)">Add text</button>
+    <button class="btn" id="btnImage" title="Add a picture, or use one as the background">Image…</button>
+    <button class="btn" id="btnWordart" title="Build a word out of emoji">Word art…</button>
+    <span class="sep"></span>
+    <button class="btn" id="btnCanvas" title="Canvas size &amp; background">Canvas…</button>
+    <button class="btn" id="btnSettings" title="Emoji rendering settings">Emoji set…</button>
+  </div>
+
+  <div class="topbar-right">
+    <button class="btn" id="btnOpen">Open</button>
+    <button class="btn" id="btnSave" title="Save project (⌘S)">Save</button>
+    <button class="btn primary" id="btnExport" title="Export PNG (⇧⌘E)">Export PNG</button>
+  </div>
+</header>
+
+<main class="workspace">
+
+  <!-- ───────────────── left: emoji picker ───────────────── -->
+  <aside class="panel panel-left" id="pickerPanel">
+    <div class="panel-head">
+      <div class="search-row">
+        <input id="emojiSearch" class="search" type="search" placeholder="Search 1,898 emoji…" spellcheck="false" autocomplete="off">
+        <button class="tone-btn" id="toneBtn" title="Default skin tone">✋</button>
+      </div>
+      <div class="tone-pop" id="tonePop" hidden>
+        <button data-tone="0">✋</button>
+        <button data-tone="1">✋🏻</button>
+        <button data-tone="2">✋🏼</button>
+        <button data-tone="3">✋🏽</button>
+        <button data-tone="4">✋🏾</button>
+        <button data-tone="5">✋🏿</button>
+      </div>
+      <nav class="cat-tabs" id="catTabs"></nav>
+    </div>
+    <div class="emoji-scroll" id="emojiScroll"></div>
+    <div class="panel-foot hint">Click to add · drag onto canvas</div>
+  </aside>
+
+  <!-- ───────────────── center: canvas ───────────────── -->
+  <section class="stage-wrap">
+    <div class="stage-bar">
+      <div class="stage-bar-left">
+        <button class="btn sm" id="btnZoomOut">−</button>
+        <button class="btn sm" id="btnZoomFit" title="Fit to window (⌘0)"><span id="zoomLabel">100%</span></button>
+        <button class="btn sm" id="btnZoomIn">+</button>
+      </div>
+      <div class="stage-bar-mid" id="selInfo">Nothing selected</div>
+      <div class="stage-bar-right">
+        <label class="chk"><input type="checkbox" id="chkSnap" checked> Snap</label>
+        <label class="chk"><input type="checkbox" id="chkGuides" checked> Guides</label>
+      </div>
+    </div>
+    <div class="stage" id="stage">
+      <div class="canvas-holder" id="canvasHolder">
+        <canvas id="board"></canvas>
+        <canvas id="overlay"></canvas>
+      </div>
+    </div>
+    <div class="stage-foot" id="statusBar">Ready</div>
+  </section>
+
+  <!-- ───────────────── right: layers + inspector ───────────────── -->
+  <aside class="panel panel-right">
+    <div class="layers-head">
+      <span class="panel-title">Layers</span>
+      <div class="layers-actions">
+        <button class="btn sm" id="btnMulti" title="Tap several layers to select them together">⊕</button>
+        <button class="btn sm" id="btnDup" title="Duplicate (⌘D)">⧉</button>
+        <button class="btn sm" id="btnUp" title="Bring forward (])">↑</button>
+        <button class="btn sm" id="btnDown" title="Send backward ([)">↓</button>
+        <button class="btn sm danger" id="btnDel" title="Delete (⌫)">🗑</button>
+      </div>
+    </div>
+    <div class="layers-list" id="layersList"></div>
+    <div class="inspector" id="inspector"></div>
+  </aside>
+</main>
+
+<!-- ───────────────── mobile sheets ───────────────── -->
+<div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
+
+<aside class="panel panel-more" id="morePanel" hidden>
+  <div class="panel-head"><span class="panel-title">More</span></div>
+  <div class="more-body" id="moreBody"></div>
+</aside>
+
+<nav class="mobile-bar" id="mobileBar">
+  <button data-sheet="picker"><span class="mi">😀</span>Emoji</button>
+  <button data-sheet="layers"><span class="mi">▤</span>Layers</button>
+  <button data-sheet="style"><span class="mi">🎨</span>Style</button>
+  <button data-sheet="more"><span class="mi">⋯</span>More</button>
+</nav>
+
+<!-- ───────────────── modals ───────────────── -->
+<div class="modal-root" id="modalRoot" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal" id="modalBox" role="dialog" aria-modal="true">
+    <div class="modal-head"><span id="modalTitle">Dialog</span><button class="btn sm" data-close>✕</button></div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<input type="file" id="fileInput" accept="application/json,.emojicat,.json" hidden>
+<input type="file" id="imgInput" accept="image/*" hidden>
+
+<script src="js/emoji-data.js"></script>
+<script src="js/util.js"></script>
+<script src="js/emoji-render.js"></script>
+<script src="js/store.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/picker.js"></script>
+<script src="js/layers.js"></script>
+<script src="js/inspector.js"></script>
+<script src="js/dialogs.js"></script>
+<script src="js/mobile.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
