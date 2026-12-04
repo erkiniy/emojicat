@@ -4,7 +4,11 @@ A local, offline emoji character builder. Stack, scale, rotate and layer emoji o
 canvas to build characters, creatures and word art — the same thing people do by hand
 in video editors, but with real layers, snapping and undo.
 
-**No server, no build step, no dependencies.** Double-click `index.html`.
+**No server, no build step, no dependencies.** Double-click `index.html`, or use the
+hosted copy: **<https://erkiniy.github.io/emojicat/>**
+
+Hosting it is also the one way to use a Google/Android emoji pack with PNG export
+intact — see [Using Google (Android) emoji later](#using-google-android-emoji-later).
 
 ```
 index.html          markup + panel layout
@@ -222,6 +226,19 @@ python3 -m http.server 8777
 then visit `http://localhost:8777/`. (`.claude/launch.json` sets this up as a preview
 server for Claude Code.) The system-emoji default has no such restriction — export works
 straight from `file://`.
+
+## Deploying
+
+The live copy is served by GitHub Pages straight from the `main` branch, so **every push
+to `main` redeploys it** — no workflow file, no build step, nothing to configure:
+
+```bash
+git push
+```
+
+A deploy takes under a minute; `gh api repos/erkiniy/emojicat/pages/builds/latest` shows
+its state. `.nojekyll` at the repo root tells Pages to serve the files as they are
+instead of running Jekyll over them.
 
 ## Data
 

@@ -31,6 +31,9 @@ python3 -m http.server 8777     # .claude/launch.json runs this as the "emojicat
 node --check js/app.js          # or: for f in js/*.js; do node --check "$f"; done
 ```
 
+Deployment is GitHub Pages from the `main` branch root: `git push` is the deploy, and
+there is no workflow file or build step to keep working.
+
 Caching bites hard while iterating — a plain reload often serves stale JS/CSS. Hard
 reload, or append a query string. **Always verify changes in a real browser**: there is
 no test suite, and most of the logic is canvas geometry and pointer gestures that only
