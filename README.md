@@ -89,9 +89,17 @@ in view above it. For selecting several layers without a keyboard, the ⊕ butto
 Layers sheet makes taps add to the selection instead of replacing it.
 
 Layout thresholds: sheets below 820px wide, or on any touch device up to 900px. A tablet
-in landscape keeps the three-column desktop layout but with touch-sized controls. Safe
-areas (notch, home indicator) are respected, and the page itself does not pinch-zoom —
-that gesture belongs to the canvas.
+in landscape keeps the three-column desktop layout but with touch-sized controls. The
+page itself does not pinch-zoom — that gesture belongs to the canvas.
+
+**Add it to your Home Screen** (Share ▸ Add to Home Screen) and it runs without browser
+chrome, with its own icon. That mode has a quirk worth knowing about if you ever touch
+the layout: iOS hands a Home Screen install a layout viewport one top-inset *shorter*
+than the screen — 812pt on an 874pt iPhone — while still anchoring it at the top, and it
+clips painting to that box. So the bottom strip can only ever show the body background,
+and padding the tab bar by the full home-indicator inset on top of that leaves a visible
+dead band. `App.measureSafeArea()` subtracts the unreachable part and publishes the
+remainder as `--sab`.
 
 ## Pictures
 

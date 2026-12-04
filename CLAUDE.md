@@ -71,7 +71,18 @@ same size at any zoom.
 Image: width in doc px, with height derived from `iw`/`ih`. `Renderer.localBox(l)`
 normalises this — use it rather than reading `size` directly.
 
-**4. The mobile media query is duplicated.** `@media (max-width:820px),(pointer:coarse)
+**4. A Home Screen install is not just a narrow browser.** iOS gives it a layout
+viewport one top-inset shorter than the screen (812pt on an 874pt iPhone), anchored at
+y=0, and clips painting to it — `innerHeight`, `100dvh`, `100svh`, `100%` and
+`-webkit-fill-available` all report 812, and only `100lvh` sees the real 874. Sizing the
+shell taller does not help, because the overflow is not painted. So the mobile shell is
+one flex column pinned with `position:fixed; inset:0` and **no** height, and
+`App.measureSafeArea()` works out how much of `env(safe-area-inset-bottom)` actually
+falls inside the viewport and publishes it as `--sab` for the tab bar, sheets and
+toasts. Test layout changes in a real Home Screen install, not just a narrow browser
+window — they behave differently.
+
+**5. The mobile media query is duplicated.** `@media (max-width:820px),(pointer:coarse)
 and (max-width:900px)` appears in `css/style.css` (twice) and as `MQ` in `js/mobile.js`.
 Change all three together or the layout and `Mobile.on` disagree.
 

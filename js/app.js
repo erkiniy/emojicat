@@ -37,6 +37,7 @@
       Store.on('select', () => { Renderer.paintOverlay(); this.syncChrome(); });
       Store.on('history', () => this.syncChrome());
 
+      this.measureSafeArea();
       this.bindCanvas();
       this.bindToolbar();
       this.bindImageIntake();
@@ -48,6 +49,7 @@
 
       /* keep a fitted canvas fitted as the window changes; leave manual zoom alone */
       const onResize = U.debounce(() => {
+        this.measureSafeArea();
         if (Renderer.autoFit) Renderer.fit(this.stage);
         else Renderer.paintOverlay();
       }, 120);
@@ -173,6 +175,37 @@
       const l = Store.newTextLayer('Type me', d.width / 2, d.height / 2);
       Store.add(l);
       setTimeout(() => { const t = U.$('#inspector textarea'); if (t) { t.focus(); t.select(); } }, 40);
+    },
+
+    /**
+     * Work out how much of the home-indicator inset is actually usable.
+     *
+     * An iOS Home Screen install hands the page a layout viewport one top-inset
+     * shorter than the screen (812pt on an 874pt iPhone) but still anchored at
+     * y=0, and it clips painting to that box. The strip underneath is already
+     * clearance, so padding the tab bar by the full inset as well leaves a dead
+     * band. Subtract the part of the screen the viewport cannot reach; a browser
+     * tab reports a zero inset anyway, and an Android install has nothing hidden,
+     * so both keep the plain value.
+     */
+    measureSafeArea() {
+      const probe = U.el('div', {
+        style: {
+          position: 'fixed', top: '0', left: '0', width: '1px', visibility: 'hidden',
+          paddingBottom: 'env(safe-area-inset-bottom, 0px)', height: '100lvh'
+        }
+      });
+      document.body.appendChild(probe);
+      const cs = getComputedStyle(probe);
+      const inset = parseFloat(cs.paddingBottom) || 0;
+      const large = probe.getBoundingClientRect().height;
+      probe.remove();
+
+      const viewport = window.innerHeight || large;
+      const hidden = Math.max(0, Math.round(large - viewport));
+      const usable = Math.max(0, Math.round(inset - hidden));
+      document.documentElement.style.setProperty('--sab', usable + 'px');
+      return usable;
     },
 
     /* ── canvas interaction ─────────────────────────────────────────── */

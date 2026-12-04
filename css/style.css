@@ -1,5 +1,10 @@
 /* ───────────────────────── tokens ───────────────────────── */
 :root{
+  /* The usable bottom inset. app.js narrows this to the part of the home-indicator
+     inset that actually falls inside the layout viewport — in an iOS Home Screen
+     install the viewport already stops short of the screen, and padding the bar by
+     the full inset on top of that leaves a visible dead band. */
+  --sab:env(safe-area-inset-bottom,0px);
   --bg:#0e1013;
   --bg-2:#15181d;
   --bg-3:#1b1f26;
@@ -311,9 +316,14 @@ textarea{resize:vertical;min-height:54px;font-family:var(--font)}
      stage takes the rest, so a safe-area inset can never be double-counted or
      missed. This is why the artboard stays centred in a Home Screen install,
      where the insets are non-zero. */
-  html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+  html{height:100%;overflow:hidden;overscroll-behavior:none}
   body{
-    position:fixed;inset:0;
+    /* inset:0 alone sizes the column to the real viewport. Giving it height:100%
+       as well over-constrains the box, and the height wins — which on iOS is
+       100% of the safe-area-reduced viewport, leaving a dead band below the tab
+       bar in a Home Screen install. */
+    position:fixed;inset:0;height:auto;width:auto;
+    overflow:hidden;overscroll-behavior:none;
     display:flex;flex-direction:column;
     touch-action:manipulation;
   }
@@ -348,7 +358,7 @@ textarea{resize:vertical;min-height:54px;font-family:var(--font)}
     border:1px solid var(--line);border-bottom:0;
     border-radius:16px 16px 0 0;
     box-shadow:0 -14px 40px rgba(0,0,0,.55);
-    padding-bottom:calc(var(--bar-h) + env(safe-area-inset-bottom));
+    padding-bottom:calc(var(--bar-h) + var(--sab));
     transform:translateY(102%);
     transition:transform .22s cubic-bezier(.3,.9,.3,1);
     will-change:transform;
@@ -379,7 +389,7 @@ textarea{resize:vertical;min-height:54px;font-family:var(--font)}
   .mobile-bar{
     display:flex;flex:0 0 auto;z-index:70;
     height:auto;min-height:var(--bar-h);
-    padding-bottom:env(safe-area-inset-bottom,0px);
+    padding-bottom:var(--sab);
     box-sizing:content-box;
     background:var(--bg-2);border-top:1px solid var(--line);
   }
@@ -415,11 +425,11 @@ textarea{resize:vertical;min-height:54px;font-family:var(--font)}
   .modal{
     width:100%;max-width:none;max-height:88dvh;
     border-radius:16px 16px 0 0;align-self:end;
-    padding-bottom:env(safe-area-inset-bottom);
+    padding-bottom:var(--sab);
   }
   .modal-root{place-items:end center}
   .preset-grid{grid-template-columns:repeat(2,1fr)}
-  .toast{bottom:calc(var(--bar-h) + env(safe-area-inset-bottom) + 16px)}
+  .toast{bottom:calc(var(--bar-h) + var(--sab) + 16px)}
 }
 
 @media (max-width:420px){
@@ -436,6 +446,13 @@ textarea{resize:vertical;min-height:54px;font-family:var(--font)}
   .cat-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
   .cat-tabs::-webkit-scrollbar{display:none}
   .cat-tabs button{flex:0 0 auto}
+}
+
+/* iOS keeps a strip below a Home Screen install's layout viewport that the page
+   cannot paint into — only the body background propagates there. Colouring the
+   body like the tab bar makes the bar read as running to the bottom edge. */
+@media (display-mode: standalone),(display-mode: fullscreen){
+  body{background:var(--bg-2)}
 }
 
 /* Touch targets stay comfortable even where the desktop layout is kept
