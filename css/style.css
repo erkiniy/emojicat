@@ -152,12 +152,14 @@ label{color:var(--txt-dim)}
 .chk input{accent-color:var(--accent)}
 
 .stage{
-  flex:1;overflow:auto;min-height:0;display:grid;place-items:center;padding:28px;
+  /* flex + auto margins centre the artboard AND keep every edge reachable when it
+     overflows; `place-items:center` makes the top unscrollable once it does. */
+  flex:1;overflow:auto;min-height:0;display:flex;padding:28px;
   background:
     radial-gradient(900px 500px at 50% 0%,rgba(90,200,250,.045),transparent 70%),
     var(--bg);
 }
-.canvas-holder{position:relative;box-shadow:0 14px 48px rgba(0,0,0,.55);border-radius:3px}
+.canvas-holder{position:relative;margin:auto;flex:0 0 auto;box-shadow:0 14px 48px rgba(0,0,0,.55);border-radius:3px}
 .canvas-holder canvas{display:block;border-radius:3px}
 #overlay{position:absolute;inset:0;cursor:default}
 
@@ -304,24 +306,33 @@ textarea{resize:vertical;min-height:54px;font-family:var(--font)}
 @media (max-width:820px),(pointer:coarse) and (max-width:900px){
   :root{--topbar-h:46px;--bar-h:56px}
 
-  html,body{height:100dvh;overscroll-behavior:none}
-  body{touch-action:manipulation}
+  /* The whole app is one flex column pinned to the viewport. Nothing computes a
+     height from 100dvh minus insets: each band takes the space it needs and the
+     stage takes the rest, so a safe-area inset can never be double-counted or
+     missed. This is why the artboard stays centred in a Home Screen install,
+     where the insets are non-zero. */
+  html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+  body{
+    position:fixed;inset:0;
+    display:flex;flex-direction:column;
+    touch-action:manipulation;
+  }
 
   /* ── top bar keeps only identity + export ── */
-  .topbar{padding:0 10px;gap:8px;padding-top:env(safe-area-inset-top)}
-  .topbar{height:calc(var(--topbar-h) + env(safe-area-inset-top))}
+  .topbar{
+    flex:0 0 auto;height:auto;min-height:var(--topbar-h);
+    padding:0 10px;gap:8px;padding-top:env(safe-area-inset-top,0px);
+    box-sizing:content-box;
+  }
   .topbar-tools{display:none}
   .topbar-right #btnOpen,.topbar-right #btnSave{display:none}
   .brand span:last-child{display:none}
   .doc-name input{width:120px}
 
-  .workspace{height:calc(100dvh - var(--topbar-h) - env(safe-area-inset-top));display:block;position:relative}
+  .workspace{flex:1 1 auto;min-height:0;height:auto;display:flex}
 
-  /* ── the canvas owns the screen ── */
-  .stage-wrap{
-    position:absolute;inset:0;
-    padding-bottom:calc(var(--bar-h) + env(safe-area-inset-bottom));
-  }
+  /* ── the canvas owns what is left ── */
+  .stage-wrap{flex:1 1 auto;min-width:0;min-height:0}
   .stage{padding:12px}
   .stage-bar{padding:5px 8px;gap:6px}
   .stage-bar-mid{font-size:10.5px}
@@ -366,9 +377,10 @@ textarea{resize:vertical;min-height:54px;font-family:var(--font)}
 
   /* ── bottom tab bar ── */
   .mobile-bar{
-    display:flex;position:fixed;left:0;right:0;bottom:0;z-index:70;
-    height:calc(var(--bar-h) + env(safe-area-inset-bottom));
-    padding-bottom:env(safe-area-inset-bottom);
+    display:flex;flex:0 0 auto;z-index:70;
+    height:auto;min-height:var(--bar-h);
+    padding-bottom:env(safe-area-inset-bottom,0px);
+    box-sizing:content-box;
     background:var(--bg-2);border-top:1px solid var(--line);
   }
   .mobile-bar button{

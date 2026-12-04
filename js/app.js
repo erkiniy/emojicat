@@ -53,6 +53,10 @@
       }, 120);
       window.addEventListener('resize', onResize);
       window.addEventListener('load', onResize);
+      window.addEventListener('orientationchange', onResize);
+      /* iOS shrinks the visual viewport for the keyboard without always firing a
+         window resize, and the stage can come back a different size afterwards. */
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
       if (window.ResizeObserver) new ResizeObserver(onResize).observe(this.stage);
     },
 
