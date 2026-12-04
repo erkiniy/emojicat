@@ -9,7 +9,7 @@
 
   /* Bumped by hand on each deploy, so a screenshot of the More sheet says which
      build a phone is actually running — a Home Screen install caches hard. */
-  const BUILD = '2026-12-05a';
+  const BUILD = '2026-12-05b';
 
   const App = {
     BUILD: BUILD,
