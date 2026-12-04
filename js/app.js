@@ -7,7 +7,12 @@
 
   const SNAP_PX = 7;        // screen px before a snap kicks in
 
+  /* Bumped by hand on each deploy, so a screenshot of the More sheet says which
+     build a phone is actually running — a Home Screen install caches hard. */
+  const BUILD = '2026-12-05a';
+
   const App = {
+    BUILD: BUILD,
     stage: null, overlay: null,
     gesture: null,
     pinch: null,

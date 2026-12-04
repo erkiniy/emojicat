@@ -485,3 +485,9 @@ body.dragging-emoji .sheet-backdrop{pointer-events:none}
   background-color:var(--bg);margin-bottom:9px;
 }
 .dropping .stage{outline:2px dashed var(--accent);outline-offset:-10px}
+.diag{
+  margin:10px 0 0;padding:8px 10px;border-radius:8px;
+  background:var(--bg);border:1px solid var(--line-soft);
+  font:10.5px/1.5 var(--mono);color:var(--txt-faint);
+  white-space:pre;overflow-x:auto;user-select:text;-webkit-user-select:text;
+}
