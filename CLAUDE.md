@@ -54,7 +54,7 @@ no framework and no two-way binding — panels rebuild themselves from `Store` o
 | `js/mobile.js` | Turns the panels into bottom sheets below the mobile breakpoint |
 | `js/emoji-data.js` | Generated: 1,898 emoji with CLDR names, groups, skin-tone flags |
 
-### Four things that are easy to get wrong
+### Things that are easy to get wrong
 
 **1. `changed()` vs `touched()`.** `Store.changed()` rebuilds the layers panel and the
 inspector; `Store.touched()` only repaints. Call `touched()` inside a drag — calling
@@ -86,12 +86,30 @@ window — they behave differently.
 and (max-width:900px)` appears in `css/style.css` (twice) and as `MQ` in `js/mobile.js`.
 Change all three together or the layout and `Mobile.on` disagree.
 
-### Canvas tainting
+### Emoji come from a bundled image pack
 
-PNG export reads pixels back, so anything drawn must be same-origin. Data URLs (imported
-images) are fine. An **image emoji pack loaded over `file://` taints the canvas and
-breaks export** — that is why the default emoji back-end is the system font and why the
-README tells users to serve the folder when they use a pack.
+`assets/emoji/` holds Noto Color Emoji as 4,012 SVGs (51 MB): the flat Android set, so
+characters look the same on every device. `EmojiRender.mode` is `'image'` (the pack) or
+`'native'` (system font); `EmojiRender.defaultMode()` picks the pack when the page is
+served and the system font on `file://`, and a saved preference overrides both.
+
+- **Every surface must go through `EmojiRender`.** `draw()` for canvases, `node(ch)` for
+  DOM. A bare emoji in a text node shows Apple's drawing on an iPhone next to Noto on
+  the canvas. Chrome icons use `data-emo` and `App.paintChrome()`.
+- **Canvas tainting.** PNG export reads pixels back, so anything drawn must be
+  same-origin. Served pack images and data-URL imports are fine; pack images loaded over
+  `file://` taint the canvas and break export, which is the reason for the `file://`
+  default above.
+- **SVGs are drawn through a bitmap cache** (`raster()` in `js/emoji-render.js`), sized
+  from the context's current transform and bounded by a pixel budget that is smaller on
+  phones. Drawing the SVG element directly re-renders its paths on every frame.
+- **Text layers are laid out by grapheme** (`U.graphemes`, `Renderer.layoutLine`), with
+  emoji set as one-em pictures. Splitting text by code point breaks flags, families and
+  skin tones apart.
+- File names are `emoji_u<hex>_<hex>.svg`: at least four hex digits, U+FE0F dropped.
+  `assets/emoji/README.txt` records the upstream commit; the only change to the files is
+  an explicit `width`/`height` on each root element, which Firefox needs to draw an SVG
+  to a canvas.
 
 ## Conventions
 

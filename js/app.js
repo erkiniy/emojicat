@@ -9,7 +9,7 @@
 
   /* Bumped by hand on each deploy, so a screenshot of the More sheet says which
      build a phone is actually running — a Home Screen install caches hard. */
-  const BUILD = '2026-12-05d';
+  const BUILD = '2026-12-27a';
 
   const App = {
     BUILD: BUILD,
@@ -30,7 +30,8 @@
       /* saved preferences for the emoji back-end */
       const prefs = Store.prefs();
       if (prefs.emojiPack) EmojiRender.setPack(prefs.emojiPack);
-      if (prefs.emojiMode) EmojiRender.mode = prefs.emojiMode;
+      EmojiRender.mode = prefs.emojiMode || EmojiRender.defaultMode();
+      this.paintChrome();
 
       Layers.init();
       Inspector.init();
@@ -65,6 +66,14 @@
          window resize, and the stage can come back a different size afterwards. */
       if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
       if (window.ResizeObserver) new ResizeObserver(onResize).observe(this.stage);
+    },
+
+    /** The few emoji in the app's own chrome, redrawn in the active set. */
+    paintChrome() {
+      U.$$('[data-emo]').forEach(n => {
+        n.textContent = '';
+        n.appendChild(EmojiRender.node(n.dataset.emo));
+      });
     },
 
     /** A tiny example so the canvas is never blank on a first run. */

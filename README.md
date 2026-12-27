@@ -7,15 +7,16 @@ in video editors, but with real layers, snapping and undo.
 **No server, no build step, no dependencies.** Double-click `index.html`, or use the
 hosted copy: **<https://erkiniy.github.io/emojicat/>**
 
-Hosting it is also the one way to use a Google/Android emoji pack with PNG export
-intact — see [Using Google (Android) emoji later](#using-google-android-emoji-later).
+Emoji are drawn from the bundled **Android (Noto) set**, so a character looks the same
+on an iPhone, a Mac and an Android phone — see [Emoji sets](#emoji-sets).
 
 ```
 index.html          markup + panel layout
 css/style.css       all styling
+assets/emoji/       Noto Color Emoji as SVG: 3,750 emoji and 262 flags, 51 MB
 js/emoji-data.js    1,898 emoji with CLDR names, groups and skin-tone flags
 js/util.js          DOM helpers, image import, storage with a memory fallback, toasts
-js/emoji-render.js  the emoji back-end (system font today, image pack tomorrow)
+js/emoji-render.js  the emoji back-end: bundled Noto images, or the system font
 js/store.js         document model, selection, undo/redo, save/load
 js/renderer.js      canvas painting, effects pipeline, geometry, hit-testing, export
 js/picker.js        searchable emoji picker, skin tones, recents, drag-to-place
@@ -206,34 +207,34 @@ and can copy the image straight to the clipboard instead of downloading.
 | <kbd>⌘0</kbd> / <kbd>⌘±</kbd> | Fit / zoom (or <kbd>⌘</kbd>-scroll) |
 | <kbd>Esc</kbd> | Deselect, or close a dialog |
 
-## Using Google (Android) emoji later
+## Emoji sets
 
-Emoji are drawn through one small back-end in `js/emoji-render.js`, and a layer only
-ever stores the emoji character itself — never a font or a file path. Switching the set
-re-draws everything and changes nothing in your document.
+Apple, Google and Microsoft each draw emoji differently, and a character stacked out of
+Apple's glossy, dark-edged shapes does not look like the same character built on Android.
+So Emojicat ships its own: the flat **Noto Color Emoji** set that Android used from 2020
+to 2026, as SVG in `assets/emoji/`. It is the default wherever the page is served, and
+it is used everywhere an emoji appears — the canvas, the picker, layer thumbnails, word
+art, and emoji typed inside a text layer.
 
-1. Download the `svg/` folder from
-   [googlefonts/noto-emoji](https://github.com/googlefonts/noto-emoji) — files are named
-   `emoji_u1f600.svg`, `emoji_u1f468_200d_1f469_200d_1f466.svg`.
-2. Drop them into `assets/emoji/`.
-3. Open **Emoji set…**, choose *Image pack*, press **Test for 😀** to confirm the path,
-   and apply.
+`Emoji set…` switches between *Android (Noto)* and *this device's own emoji*, with both
+shown side by side. A layer only ever stores the emoji character itself, never a font or
+a file path, so switching redraws everything and changes nothing in your document.
 
-Anything missing from the pack quietly falls back to the system font, so a partial pack
-is fine. The folder, file prefix and `.svg`/`.png` extension are all configurable in that
-dialog, so other packs (Twemoji, Fluent, OpenMoji) work by changing the pattern.
+Two details:
 
-One caveat: browsers treat images loaded over `file://` as cross-origin, which taints the
-canvas and can block PNG export. Everything else keeps working. If you use an image pack
-and want exports, serve the folder instead of opening the file directly:
+- **Opened from disk, the default is the device's own emoji.** Browsers treat images
+  loaded over `file://` as cross-origin, which taints the canvas and blocks PNG export.
+  You can still switch to the Android set there; to export with it, use the hosted copy
+  or serve the folder (`python3 -m http.server 8777`).
+- **Anything the pack lacks falls back to the system font.** The pack covers every emoji
+  in the picker; the fallback matters only for emoji newer than the pack, typed into a
+  text layer.
 
-```bash
-python3 -m http.server 8777
-```
+Other packs (Twemoji, OpenMoji, Noto's PNGs) work too: *Use a different image pack* in
+that dialog takes a folder, a file prefix and a format.
 
-then visit `http://localhost:8777/`. (`.claude/launch.json` sets this up as a preview
-server for Claude Code.) The system-emoji default has no such restriction — export works
-straight from `file://`.
+The Noto images are © Google and licensed under Apache 2.0, the flags are public domain;
+`assets/emoji/README.txt` records the source commit and the one change made to the files.
 
 ## Deploying
 

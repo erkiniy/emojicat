@@ -102,7 +102,7 @@
         onclick: e => Store.select(ids, e.shiftKey || e.metaKey || e.ctrlKey || App.multiSelect)
       }, [
         caret,
-        U.el('div', { class: 'lthumb', text: members.length ? members[0].char || '𝗧' : '📁' }),
+        U.el('div', { class: 'lthumb' }, members.length && members[0].char ? EmojiRender.node(members[0].char) : 'T'),
         U.el('div', { class: 'lname', text: g.name + '  (' + members.length + ')', title: 'Double-click to rename', ondblclick: e => this.rename(e.currentTarget, v => { g.name = v; Store.changed(); }, g.name) }),
         U.el('button', {
           class: 'lbtn' + (allVisible ? '' : ' off'), text: allVisible ? '👁' : '🚫', title: 'Show / hide group',
@@ -122,7 +122,7 @@
 
     layerRow(l, child) {
       let thumb;
-      if (l.type === 'emoji') thumb = U.el('div', { class: 'lthumb', text: l.char });
+      if (l.type === 'emoji') thumb = U.el('div', { class: 'lthumb' }, EmojiRender.node(l.char));
       else if (l.type === 'image') {
         thumb = U.el('div', { class: 'lthumb pic' });
         thumb.style.backgroundImage = 'url("' + l.src + '")';

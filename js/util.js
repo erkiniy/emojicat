@@ -53,6 +53,24 @@
     return out;
   };
 
+  /**
+   * Split text into what a reader sees as single characters, so a family emoji
+   * or a flag stays one unit instead of falling apart into its code points.
+   */
+  U.graphemes = (function () {
+    if (window.Intl && Intl.Segmenter) {
+      const seg = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+      return s => Array.from(seg.segment(String(s)), x => x.segment);
+    }
+    const re = /\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3|\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?)*|[\s\S]/gu;
+    return s => String(s).match(re) || [];
+  })();
+
+  /** Emoji as a reader means it: shown as a picture by default, or asked to be. */
+  U.isEmoji = function (g) {
+    return /\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F|\u20E3|\p{Regional_Indicator}/u.test(g);
+  };
+
   U.debounce = function (fn, ms) {
     let t;
     return function () {

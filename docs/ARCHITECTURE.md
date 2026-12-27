@@ -69,6 +69,11 @@ translate(x, y) → rotate(rotation) → scale(sx × flipX, sy × flipY) → dra
 `drawArt()` is the only type switch in the paint path. Two of the three branches
 (`drawText`, `drawImage`) live next to it; the emoji branch delegates to `EmojiRender`.
 
+`EmojiRender` draws from the bundled Noto pack by default: it loads the SVG for a
+character on first use, rasterises it once at the size the current transform calls for,
+and reuses that bitmap. `drawText` goes through the same door for any emoji inside a
+caption, so the two never disagree about what an emoji looks like.
+
 **Effects** take one of two paths. Colour effects (hue, saturation, brightness,
 contrast, blur, grayscale, invert, drop-shadow) compose into a single `ctx.filter`
 string and cost nothing extra. Tint and sticker outline need the artwork as a bitmap

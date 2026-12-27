@@ -302,7 +302,7 @@
           U.el('p', { class: 'img-meta', text: l.iw + ' × ' + l.ih + ' source pixels' })
         ]));
       } else if (l.type === 'emoji') {
-        root.appendChild(U.el('div', { class: 'emoji-preview', text: l.char }));
+        root.appendChild(U.el('div', { class: 'emoji-preview' }, EmojiRender.node(l.char)));
         root.appendChild(this.section('Emoji', [
           U.el('div', { class: 'btn-row' }, [
             U.el('button', {

@@ -43,13 +43,12 @@
     },
 
     buildTabs() {
+      const tab = (cat, title, icon) => U.el('button', {
+        class: this.cat === cat ? 'on' : null, title: title, 'data-cat': cat
+      }, EmojiRender.node(icon));
       const frag = document.createDocumentFragment();
-      frag.appendChild(U.el('button', {
-        class: 'on', title: 'Recent', 'data-cat': 'recent', text: '🕘'
-      }));
-      this.data.groups.forEach((g, i) => {
-        frag.appendChild(U.el('button', { title: g, 'data-cat': String(i), text: GROUP_ICONS[i] || '•' }));
-      });
+      frag.appendChild(tab('recent', 'Recent', '\u{1F558}'));
+      this.data.groups.forEach((g, i) => frag.appendChild(tab(String(i), g, GROUP_ICONS[i] || '\u2022')));
       this.elTabs.innerHTML = '';
       this.elTabs.appendChild(frag);
     },
@@ -74,14 +73,14 @@
         if (e.key === 'Escape') { this.elSearch.value = ''; this.render(); }
       });
 
-      this.elToneBtn.textContent = this.applyTone('✋');
+      this.paintTones();
       this.elToneBtn.addEventListener('click', () => { this.elTonePop.hidden = !this.elTonePop.hidden; });
       this.elTonePop.addEventListener('click', e => {
         const b = e.target.closest('button');
         if (!b) return;
         this.tone = +b.dataset.tone;
         Store.setPref('tone', this.tone);
-        this.elToneBtn.textContent = this.applyTone('✋');
+        this.paintTones();
         this.elTonePop.hidden = true;
         this.render();
       });
@@ -95,6 +94,17 @@
         const cell = e.target.closest('.emoji-cell');
         if (!cell) return;
         this.startDrag(cell.dataset.char, e);
+      });
+    },
+
+    /** The skin-tone button and its menu, drawn in the active emoji set. */
+    paintTones() {
+      const hand = '\u270B';
+      const put = (node, ch) => { node.textContent = ''; node.appendChild(EmojiRender.node(ch)); };
+      put(this.elToneBtn, this.applyTone(hand));
+      U.$$('button', this.elTonePop).forEach(b => {
+        const t = +b.dataset.tone;
+        put(b, t ? hand + TONES[t] : hand);
       });
     },
 
@@ -184,7 +194,7 @@
         const ch = it.raw ? it.c : this.display(it);
         g.appendChild(U.el('button', {
           class: 'emoji-cell', 'data-char': ch, title: it.name, type: 'button'
-        }, ch));
+        }, EmojiRender.node(ch)));
       });
       return g;
     },
@@ -208,7 +218,7 @@
       const lift = (x, y) => {
         armed = true;
         moved = true;
-        ghost = U.el('div', { class: 'drag-ghost', text: ch });
+        ghost = U.el('div', { class: 'drag-ghost' }, EmojiRender.node(ch));
         document.body.appendChild(ghost);
         ghost.style.left = x + 'px';
         ghost.style.top = y + 'px';

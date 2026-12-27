@@ -144,9 +144,22 @@
   function emojiSetDialog() {
     const p = EmojiRender.pack;
     const modeSel = U.el('select', {}, [
-      U.el('option', { value: 'native', text: 'System emoji (this device)', selected: EmojiRender.mode === 'native' }),
-      U.el('option', { value: 'image', text: 'Image pack (assets/emoji)', selected: EmojiRender.mode === 'image' })
+      U.el('option', { value: 'image', text: 'Android (Noto)', selected: EmojiRender.mode === 'image' }),
+      U.el('option', { value: 'native', text: 'This device\u2019s own emoji', selected: EmojiRender.mode === 'native' })
     ]);
+
+    /* the same handful of emoji in both sets, so the difference is visible before applying */
+    const SAMPLE = ['\u2764\uFE0F', '\u{1F49C}', '\u{1F7E8}', '\u2B50', '\u{1F33B}', '\u{1F431}', '\u{1F440}', '\u{1F952}'];
+    const strip = (label, make) => U.el('div', { class: 'set-row' }, [
+      U.el('span', { class: 'set-label', text: label }),
+      U.el('span', { class: 'set-emoji' }, SAMPLE.map(make))
+    ]);
+    const was = EmojiRender.mode;
+    EmojiRender.mode = 'image';
+    const android = strip('Android', ch => EmojiRender.node(ch));
+    EmojiRender.mode = was;
+    const device = strip('This device', ch => U.el('span', { text: ch }));
+
     const dir = U.el('input', { type: 'text', value: p.dir });
     const prefix = U.el('input', { type: 'text', value: p.prefix });
     const ext = U.el('select', {}, ['svg', 'png'].map(x => U.el('option', { value: x, text: '.' + x, selected: p.ext === x })));
@@ -154,28 +167,35 @@
 
     const body = U.el('div', {}, [
       U.el('div', { class: 'field' }, [U.el('label', { text: 'Emoji set' }), U.el('div', { class: 'grow' }, modeSel)]),
-      U.el('div', { class: 'field' }, [U.el('label', { text: 'Folder' }), U.el('div', { class: 'grow' }, dir)]),
-      U.el('div', { class: 'field' }, [U.el('label', { text: 'File prefix' }), U.el('div', { class: 'grow' }, prefix)]),
-      U.el('div', { class: 'field' }, [U.el('label', { text: 'Format' }), U.el('div', { class: 'grow' }, ext)]),
-      U.el('div', { class: 'btn-row' }, [
-        Modal.btn('Test for 😀', 'sm', () => {
-          const url = dir.value + prefix.value + '1f600.' + ext.value;
-          const img = new Image();
-          img.onload = () => { probe.textContent = '✓ found ' + url; };
-          img.onerror = () => { probe.textContent = '✗ not found: ' + url; };
-          img.src = url;
-          probe.textContent = 'checking ' + url + ' …';
-        })
-      ]),
-      probe,
+      android, device,
       U.el('p', {
         class: 'note',
-        html: '<b>Using Google / Android emoji:</b> download the <code>svg/</code> folder of ' +
-          'googlefonts/noto-emoji into <code>assets/emoji/</code> (files look like <code>emoji_u1f600.svg</code>), ' +
-          'then switch the set above. Any emoji missing from the pack silently falls back to the system font.' +
-          '<br><br>Browsers treat images loaded over <code>file://</code> as cross-origin, which can block PNG export. ' +
-          'If export stops working with an image pack, serve the folder instead: <code>python3 -m http.server</code>.'
-      })
+        text: 'The Android set is the flat Noto Color Emoji, drawn the same on every phone and computer. ' +
+          'Your documents only store the emoji themselves, so switching sets redraws everything and changes nothing.'
+      }),
+      location.protocol === 'file:' ? U.el('p', {
+        class: 'note',
+        text: 'You opened this page straight from disk. Browsers will not let a page read back images it loaded that way, ' +
+          'so PNG export is blocked while the Android set is on. Use the hosted copy, or serve the folder ' +
+          '(python3 -m http.server), to export with it.'
+      }) : null,
+      U.el('details', { class: 'set-more' }, [
+        U.el('summary', { text: 'Use a different image pack' }),
+        U.el('div', { class: 'field' }, [U.el('label', { text: 'Folder' }), U.el('div', { class: 'grow' }, dir)]),
+        U.el('div', { class: 'field' }, [U.el('label', { text: 'File prefix' }), U.el('div', { class: 'grow' }, prefix)]),
+        U.el('div', { class: 'field' }, [U.el('label', { text: 'Format' }), U.el('div', { class: 'grow' }, ext)]),
+        U.el('div', { class: 'btn-row' }, [
+          Modal.btn('Test the path', 'sm', () => {
+            const url = dir.value + prefix.value + '1f600.' + ext.value;
+            const img = new Image();
+            img.onload = () => { probe.textContent = '\u2713 found ' + url; };
+            img.onerror = () => { probe.textContent = '\u2717 not found: ' + url; };
+            img.src = url;
+            probe.textContent = 'checking ' + url + ' \u2026';
+          })
+        ]),
+        probe
+      ])
     ]);
 
     Modal.open('Emoji set', body, [
@@ -185,9 +205,15 @@
         EmojiRender.setMode(modeSel.value);
         Store.setPref('emojiMode', modeSel.value);
         Store.setPref('emojiPack', { dir: dir.value, prefix: prefix.value, ext: ext.value });
-        Renderer.paint();
+        /* every surface that shows an emoji is rebuilt in the new set */
+        App.paintChrome();
+        Picker.buildTabs();
+        Picker.paintTones();
+        Picker.render();
+        Store.changed();
+        Inspector.build();
         Modal.close();
-        U.toast('Emoji set: ' + (modeSel.value === 'image' ? 'image pack' : 'system'));
+        U.toast('Emoji set: ' + (modeSel.value === 'image' ? 'Android' : 'this device'));
       })
     ]);
   }
@@ -279,14 +305,11 @@
 
     const quick = U.el('div', { class: 'btn-row' },
       ['🟨', '⭐️', '🟩', '🟦', '🟥', '⬛️', '⬜️', '🔥', '💜', '🌻', '🐾', '💎'].map(ch =>
-        U.el('button', { class: 'btn sm', text: ch, onclick: () => { palette.value += ch; update(); } })));
+        U.el('button', { class: 'btn sm', onclick: () => { palette.value += ch; update(); } }, EmojiRender.node(ch))));
 
     const chars = () => {
-      const arr = Array.from(palette.value.replace(/\s+/g, ''));
-      /* keep ZWJ / variation sequences together */
-      const out = [];
-      const segs = palette.value.replace(/\s+/g, '').match(/(\p{Extended_Pictographic}(️|\p{Emoji_Modifier})?(‍\p{Extended_Pictographic}(️)?)*|\S)/gu);
-      return (segs && segs.length) ? segs : (arr.length ? arr : ['🟨']);
+      const segs = U.graphemes(palette.value).filter(g => g.trim());
+      return segs.length ? segs : ['\u{1F7E8}'];
     };
 
     let last = null;

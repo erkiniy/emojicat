@@ -10,6 +10,7 @@
   const HANDLE = 7;          // half-size of a transform handle, in screen px
   const ROT_GAP = 26;        // distance of the rotate handle above the box, screen px
   const RING = 16;           // silhouette copies used to draw a sticker outline
+  const EMOJI_ADVANCE = 1.06; // width of an emoji picture inside text, in ems
 
   /* Reused scratch canvases for the effects that need an offscreen pass. */
   const scratch = [0, 1, 2].map(() => document.createElement('canvas'));
@@ -138,18 +139,33 @@
       ctx.font = this.textFont(l);
       const lines = this.textLines(l);
       let w = 0;
-      lines.forEach(line => { w = Math.max(w, this.measureLine(ctx, line, l.tracking || 0)); });
+      lines.forEach(line => { w = Math.max(w, this.measureLine(ctx, line, l.tracking || 0, l.size)); });
       ctx.restore();
       const lh = l.size * 1.16;
       const pad = (l.stroke || 0);
       return { w: Math.max(w + pad, 4), h: Math.max(lines.length * lh + pad, 4) };
     },
 
-    measureLine(ctx, line, tracking) {
-      let w = 0, n = 0;
-      for (const ch of line) { w += ctx.measureText(ch).width; n++; }
-      if (n > 1) w += tracking * (n - 1);
-      return w;
+    /**
+     * One line of a text layer as drawable pieces, measured in the current font.
+     * Emoji that the pack can supply are set as one-em pictures instead of being
+     * left to the system font, so a caption shows the same emoji as the canvas.
+     */
+    layoutLine(ctx, line, size) {
+      return U.graphemes(line).map(g => {
+        const emoji = EmojiRender.inline(g);
+        return { g: g, emoji: emoji, w: emoji ? size * EMOJI_ADVANCE : ctx.measureText(g).width };
+      });
+    },
+
+    lineWidth(parts, tracking) {
+      let w = 0;
+      parts.forEach(p => { w += p.w; });
+      return parts.length > 1 ? w + tracking * (parts.length - 1) : w;
+    },
+
+    measureLine(ctx, line, tracking, size) {
+      return this.lineWidth(this.layoutLine(ctx, line, size), tracking);
     },
 
     /** Final on-canvas size including scale. */
@@ -403,17 +419,30 @@
       const y0 = -((lines.length - 1) * lh) / 2;
 
       lines.forEach((line, i) => {
-        const w = this.measureLine(ctx, line, tracking);
-        let x = -w / 2;
+        const parts = this.layoutLine(ctx, line, l.size);
+        let x = -this.lineWidth(parts, tracking) / 2;
         const y = y0 + i * lh;
         if (l.stroke > 0) {
           ctx.lineWidth = l.stroke;
           ctx.strokeStyle = l.strokeColor || '#000';
           let sx = x;
-          for (const ch of line) { ctx.strokeText(ch, sx, y); sx += ctx.measureText(ch).width + tracking; }
+          parts.forEach(p => {
+            if (!p.emoji) ctx.strokeText(p.g, sx, y);       // pictures take no outline
+            sx += p.w + tracking;
+          });
         }
         ctx.fillStyle = l.color || '#fff';
-        for (const ch of line) { ctx.fillText(ch, x, y); x += ctx.measureText(ch).width + tracking; }
+        parts.forEach(p => {
+          if (p.emoji) {
+            ctx.save();
+            ctx.translate(x + p.w / 2, y);
+            EmojiRender.draw(ctx, p.g, l.size);
+            ctx.restore();
+          } else {
+            ctx.fillText(p.g, x, y);
+          }
+          x += p.w + tracking;
+        });
       });
     },
 
