@@ -102,7 +102,8 @@
     /** Scale the canvas to the window. Retries while the stage is still laying out. */
     fit(stage, tries) {
       this.autoFit = true;
-      const pad = Math.min(56, Math.max(16, stage.clientWidth * 0.07));
+      /* phones run the canvas edge to edge, with the controls floating over it */
+      const pad = (window.Mobile && Mobile.on) ? 0 : Math.min(56, Math.max(16, stage.clientWidth * 0.07));
       const w = stage.clientWidth - pad, h = stage.clientHeight - pad;
       if ((w < 80 || h < 80) && (tries || 0) < 12) {
         requestAnimationFrame(() => this.fit(stage, (tries || 0) + 1));

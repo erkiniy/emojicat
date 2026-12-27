@@ -92,6 +92,9 @@ there is no separate export path to keep in sync.
 
 - One pointer on a layer → move; on a handle → scale or rotate; on empty canvas →
   marquee (mouse) or pan (touch).
+- On a phone a move also shows the bin: `Mobile.bin()` tracks the pointer, and releasing
+  over it deletes the selection. A tap that never moves opens a selected text in the
+  full-screen entry (`Mobile.openText`).
 - Two pointers → `startPinch()`. If the midpoint lands on the selection it scales and
   rotates the selection; otherwise it zooms the view around that midpoint.
 
@@ -117,8 +120,9 @@ body, [buttons])`, and export it on the `Dialogs` object. Dialogs become bottom 
 on mobile for free.
 
 **A new toolbar action.** Put the real button in `index.html` and wire it in
-`App.bindToolbar()`. Mobile's More sheet (`js/mobile.js`) mirrors toolbar buttons by
-clicking them, so add it to the `buildMore()` grid rather than duplicating the logic.
+`App.bindToolbar()`. The phone screen (`js/mobile.js`) mirrors toolbar buttons by
+clicking them: add the action to the `buildMore()` grid for the menu, or give a rail
+button a `data-act` and a line in `Mobile.act()`, rather than duplicating the logic.
 
 ## Persistence
 

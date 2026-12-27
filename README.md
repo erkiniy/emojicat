@@ -23,7 +23,7 @@ js/picker.js        searchable emoji picker, skin tones, recents, drag-to-place
 js/layers.js        layers panel: order, groups, visibility, locks, rename
 js/inspector.js     properties for the current selection
 js/dialogs.js       canvas setup, emoji set, word art, open/save, export
-js/mobile.js        phone and tablet layout: bottom sheets and the tab bar
+js/mobile.js        the phone editing screen: floating controls, sheets, text entry
 js/app.js           canvas interaction, keyboard, toolbar wiring
 ```
 
@@ -67,40 +67,51 @@ to reach a single member inside a group).
 
 ## On a phone or tablet
 
-The same file. Open it in a mobile browser and the layout folds into a canvas that owns
-the screen, with the three panels as bottom sheets driven by a tab bar: **Emoji**,
-**Layers**, **Style** and **More** (everything from the desktop toolbar — add text, word
-art, canvas, emoji set, undo/redo, open, save, export, snap and guides).
+The same file. On a phone the layout becomes an editing screen modelled on the YouTube
+Shorts editor: the canvas runs edge to edge and the controls float over it.
+
+- **Top:** a menu button, the project name, undo and redo.
+- **Right-hand rail:** `Aa` text, emoji, image, and style for whatever is selected.
+- **Bottom:** `Edit` opens the layers (so does a swipe up), `Next` exports.
+
+New documents on a phone are 1080×1920 on black; existing ones keep their shape.
 
 | Gesture | What it does |
 | --- | --- |
 | Tap a layer | Select it |
 | Drag | Move it |
+| Drag onto the bin | Delete it — the bin appears at the bottom while you drag |
 | Pinch **on the selection** | Scale and turn it |
 | Pinch **anywhere else** | Zoom the canvas around your fingers |
 | One finger on empty canvas | Pan the view |
+| Tap a selected text | Edit it |
 | Tap an emoji in the picker | Drop it into the visible part of the canvas |
 | Hold an emoji, then drag | Place it exactly where you let go — even with the sheet open |
-| More ▸ Image… | Pick a photo or take one with the camera |
+| Drag a row's ≡ grip in `Edit` | Restack the layers |
 | Drag a sheet's handle down | Close it |
 
-Handles are drawn and hit-tested larger once you touch the screen, so corners and the
-rotate stalk stay grabbable. Opening a sheet lifts the artboard so your character stays
-in view above it. For selecting several layers without a keyboard, the ⊕ button in the
-Layers sheet makes taps add to the selection instead of replacing it.
+**Text** is typed in a full-screen entry with the phone's own keyboard, emoji keyboard
+included: pick a colour from the dots, cycle the font with `Aa`, switch the outline on
+or off, then `Done`. Type a single emoji and it lands as an emoji layer rather than a
+text — the quickest way to add the pieces a character is built from. The keyboard shows
+your phone's emoji while you type; on the canvas they are drawn from the Android set.
 
-Layout thresholds: sheets below 820px wide, or on any touch device up to 900px. A tablet
-in landscape keeps the three-column desktop layout but with touch-sized controls. The
-page itself does not pinch-zoom — that gesture belongs to the canvas.
+Everything from the desktop toolbar (word art, canvas, emoji set, open, save, export,
+snap and guides, and the project name) is in the menu. For selecting several layers
+without a keyboard, the ⊕ button in `Edit` makes taps add to the selection.
+
+Layout thresholds: the phone screen below 820px wide, or on any touch device up to
+900px. A tablet in landscape keeps the three-column desktop layout but with touch-sized
+controls. The page itself does not pinch-zoom — that gesture belongs to the canvas.
 
 **Add it to your Home Screen** (Share ▸ Add to Home Screen) and it runs without browser
 chrome, with its own icon. That mode has a quirk worth knowing about if you ever touch
 the layout: iOS hands a Home Screen install a layout viewport one top-inset *shorter*
 than the screen — 812pt on an 874pt iPhone — while still anchoring it at the top, and it
 clips painting to that box. So the bottom strip can only ever show the body background,
-and padding the tab bar by the full home-indicator inset on top of that leaves a visible
-dead band. `App.measureSafeArea()` subtracts the unreachable part and publishes the
-remainder as `--sab`.
+and padding the bottom controls by the full home-indicator inset on top of that leaves a
+visible dead band. `App.measureSafeArea()` subtracts the unreachable part and publishes
+the remainder as `--sab`.
 
 ## Pictures
 

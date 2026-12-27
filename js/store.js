@@ -127,6 +127,13 @@
       this._acting = false;
       this.changed();
     },
+    /** Abandon a gesture: drop its snapshot so it leaves no step to undo. */
+    cancelAct() {
+      if (!this._acting) return;
+      this._acting = false;
+      this._past.pop();
+      this.emit('history');
+    },
     canUndo() { return this._past.length > 0; },
     canRedo() { return this._future.length > 0; },
     undo() {

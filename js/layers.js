@@ -101,6 +101,7 @@
         ondragstart: e => { this.dragIds = ids; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', 'g'); },
         onclick: e => Store.select(ids, e.shiftKey || e.metaKey || e.ctrlKey || App.multiSelect)
       }, [
+        this.grip(ids),
         caret,
         U.el('div', { class: 'lthumb' }, members.length && members[0].char ? EmojiRender.node(members[0].char) : 'T'),
         U.el('div', { class: 'lname', text: g.name + '  (' + members.length + ')', title: 'Double-click to rename', ondblclick: e => this.rename(e.currentTarget, v => { g.name = v; Store.changed(); }, g.name) }),
@@ -146,6 +147,7 @@
         },
         onclick: e => Store.select(l.id, e.shiftKey || e.metaKey || e.ctrlKey || App.multiSelect)
       }, [
+        this.grip(() => Store.selection.indexOf(l.id) >= 0 && Store.selection.length > 1 ? Store.selection.slice() : [l.id]),
         thumb, name,
         Store.hasFx(l) ? U.el('span', { class: 'lfx', text: '✨', title: 'Has effects' }) : null,
         U.el('button', {
@@ -157,6 +159,55 @@
           onclick: e => { e.stopPropagation(); Store.act(() => { l.locked = !l.locked; }); }
         })
       ]);
+    },
+
+    /**
+     * A handle for restacking by touch. HTML drag-and-drop does not start from a
+     * finger, so the grip follows the pointer itself and reuses the same drop logic.
+     */
+    grip(ids) {
+      return U.el('span', {
+        class: 'lgrip', text: '\u2261', title: 'Drag to restack',
+        onclick: e => e.stopPropagation(),
+        onpointerdown: e => {
+          e.preventDefault();
+          e.stopPropagation();
+          const row = e.currentTarget.closest('.lrow');
+          const clear = () => U.$$('.lrow', this.root).forEach(r => r.classList.remove('drop-above', 'drop-below'));
+          let ref = null, above = false;
+          this.dragIds = typeof ids === 'function' ? ids() : ids.slice();
+          row.classList.add('dragging');
+
+          const move = ev => {
+            const el = document.elementFromPoint(ev.clientX, ev.clientY);
+            const over = el && el.closest('.lrow');
+            clear();
+            ref = null;
+            if (over && over !== row && this.root.contains(over)) {
+              const r = over.getBoundingClientRect();
+              above = ev.clientY < r.top + r.height / 2;
+              ref = over.dataset.ref;
+              over.classList.add(above ? 'drop-above' : 'drop-below');
+            }
+            /* keep going when the finger reaches the top or bottom of a long list */
+            const box = this.root.getBoundingClientRect();
+            if (ev.clientY < box.top + 36) this.root.scrollTop -= 14;
+            else if (ev.clientY > box.bottom - 36) this.root.scrollTop += 14;
+          };
+          const up = () => {
+            document.removeEventListener('pointermove', move);
+            document.removeEventListener('pointerup', up);
+            document.removeEventListener('pointercancel', up);
+            clear();
+            row.classList.remove('dragging');
+            if (ref) this.drop(ref, above);
+            this.dragIds = null;
+          };
+          document.addEventListener('pointermove', move);
+          document.addEventListener('pointerup', up);
+          document.addEventListener('pointercancel', up);
+        }
+      });
     },
 
     rename(node, commit, current) {

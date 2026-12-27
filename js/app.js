@@ -9,7 +9,7 @@
 
   /* Bumped by hand on each deploy, so a screenshot of the More sheet says which
      build a phone is actually running — a Home Screen install caches hard. */
-  const BUILD = '2026-12-27a';
+  const BUILD = '2026-12-27b';
 
   const App = {
     BUILD: BUILD,
@@ -77,23 +77,41 @@
     },
 
     /** A tiny example so the canvas is never blank on a first run. */
-    starter() {
+    /** Phones get a canvas the shape of the screen; everything else keeps the square. */
+    shapeNewDoc() {
+      if (!Mobile.on) return;
       const d = Store.doc;
-      const mk = (ch, x, y, s, rot) => {
-        const l = Store.newEmojiLayer(ch, x, y, s);
+      d.width = 1080;
+      d.height = 1920;
+      d.bg = Object.assign({}, d.bg, { mode: 'solid', color: '#000000' });
+    },
+
+    newDocument() {
+      Store.reset();
+      this.shapeNewDoc();
+      Store.changed();
+      this.afterLoad();
+    },
+
+    starter() {
+      this.shapeNewDoc();
+      const d = Store.doc;
+      /* laid out on a 900px square, then scaled and centred on whatever the canvas is */
+      const k = d.width / 900, cx = d.width / 2, cy = d.height / 2;
+      const mk = (ch, dx, fy, s, rot) => {
+        const l = Store.newEmojiLayer(ch, cx + dx * k, cy + (fy - 0.5) * 900 * k, s * k);
         l.rotation = rot || 0;
         l.name = Picker.nameOf(ch);
         return l;
       };
-      const cx = d.width / 2;
       Store.doc.layers = [
-        mk('🟨', cx, d.height * 0.60, 420),
-        mk('🔶', cx - 150, d.height * 0.30, 190, -22),
-        mk('🔶', cx + 150, d.height * 0.30, 190, 22),
-        mk('⬜️', cx, d.height * 0.47, 300),
-        mk('👀', cx, d.height * 0.45, 150),
-        mk('🌻', cx, d.height * 0.72, 120),
-        mk('⭐️', cx - 215, d.height * 0.17, 110, -15)
+        mk('🟨', 0, 0.60, 420),
+        mk('🔶', -150, 0.30, 190, -22),
+        mk('🔶', 150, 0.30, 190, 22),
+        mk('⬜️', 0, 0.47, 300),
+        mk('👀', 0, 0.45, 150),
+        mk('🌻', 0, 0.72, 120),
+        mk('⭐️', -215, 0.17, 110, -15)
       ];
       Store.doc.name = 'Sunflower cat';
       U.$('#docName').value = Store.doc.name;
@@ -111,6 +129,9 @@
     syncChrome() {
       U.$('#btnUndo').disabled = !Store.canUndo();
       U.$('#btnRedo').disabled = !Store.canRedo();
+      U.$('#ytUndo').disabled = !Store.canUndo();
+      U.$('#ytRedo').disabled = !Store.canRedo();
+      U.$('#ytTitle').textContent = Store.doc.name || 'Untitled';
       const sel = Store.selected();
       const info = U.$('#selInfo');
       if (!sel.length) info.textContent = Store.doc.layers.length + ' layers · nothing selected';
@@ -263,6 +284,7 @@
 
         const hit = Renderer.hitTest(dp.x, dp.y);
         if (hit) {
+          const wasSelected = Store.selection.length === 1 && Store.selection[0] === hit;
           const additive = e.shiftKey || e.metaKey || e.ctrlKey || this.multiSelect;
           if (additive) { Store.select(hit, true); }
           else if (Store.selection.indexOf(hit) < 0) {
@@ -278,7 +300,7 @@
               Store.selected().forEach(l => { l.x -= 24; l.y -= 24; });
             }
           }
-          this.startMove(dp, e);
+          this.startMove(dp, e, wasSelected ? Store.find(hit) : null);
         } else {
           if (!e.shiftKey && !this.multiSelect) Store.clearSelection();
           if (e.pointerType === 'touch') this.startPan(e);
@@ -322,6 +344,11 @@
         const l = Store.find(hit);
         Store.select(hit, false);
         if (l.type === 'text') setTimeout(() => { const t = U.$('#inspector textarea'); if (t) t.focus(); }, 30);
+      });
+
+      /* a tap on the empty stage around the artboard lets go of the selection */
+      this.stage.addEventListener('pointerdown', e => {
+        if (e.target === this.stage && !this.multiSelect) Store.clearSelection();
       });
 
       this.stage.addEventListener('wheel', e => {
@@ -429,15 +456,30 @@
     },
 
     /* move -------------------------------------------------------- */
-    startMove(dp, e) {
+    /**
+     * Drag the selection. `tapped` is the layer under the finger when it was
+     * already the selection: a tap on it without moving opens it for editing.
+     */
+    startMove(dp, e, tapped) {
       const layers = Store.editable();
       if (!layers.length) return;
       const start = layers.map(l => ({ l: l, x: l.x, y: l.y }));
       const snapOn = () => U.$('#chkSnap').checked;
-      Store.beginAct();
+      const x0 = e.clientX, y0 = e.clientY;
+      const bin = Mobile.on ? Mobile.bin() : null;
+      let moved = false;
 
       this.gesture = {
         move: ev => {
+          if (!moved) {
+            /* a tap that wobbles a pixel or two is still a tap, and leaves no undo step */
+            if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return;
+            moved = true;
+            Store.beginAct();
+            if (bin) bin.show();
+          }
+          if (bin) bin.track(ev.clientX, ev.clientY);
+
           const p = Renderer.toDoc(ev.clientX, ev.clientY);
           let dx = p.x - dp.x, dy = p.y - dp.y;
           if (ev.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
@@ -453,7 +495,22 @@
           Store.touched();
           this.syncChrome();
         },
-        end: () => Store.endAct()
+        end: () => {
+          const binned = bin && bin.hide();
+          if (!moved) {
+            if (tapped && tapped.type === 'text' && Mobile.on) Mobile.openText(tapped);
+            return;
+          }
+          if (binned) {
+            /* put everything back first, so undoing the delete restores it where it was */
+            start.forEach(s => { s.l.x = s.x; s.l.y = s.y; });
+            Store.cancelAct();
+            Store.remove(layers.map(l => l.id));
+            U.toast('Deleted');
+            return;
+          }
+          Store.endAct();
+        }
       };
     },
 

@@ -51,7 +51,7 @@ no framework and no two-way binding — panels rebuild themselves from `Store` o
 | `js/app.js` | Pointer gestures (move/scale/rotate/marquee/pinch), keyboard, toolbar, image intake |
 | `js/emoji-render.js` | The only code that knows *how* an emoji becomes pixels |
 | `js/picker.js` · `js/layers.js` · `js/inspector.js` · `js/dialogs.js` | The four UI surfaces |
-| `js/mobile.js` | Turns the panels into bottom sheets below the mobile breakpoint |
+| `js/mobile.js` | The phone editing screen: floating controls, bottom sheets, full-screen text entry, the bin |
 | `js/emoji-data.js` | Generated: 1,898 emoji with CLDR names, groups, skin-tone flags |
 
 ### Things that are easy to get wrong
@@ -78,13 +78,27 @@ y=0, and clips painting to it — `innerHeight`, `100dvh`, `100svh`, `100%` and
 shell taller does not help, because the overflow is not painted. So the mobile shell is
 one flex column pinned with `position:fixed; inset:0` and **no** height, and
 `App.measureSafeArea()` works out how much of `env(safe-area-inset-bottom)` actually
-falls inside the viewport and publishes it as `--sab` for the tab bar, sheets and
-toasts. Test layout changes in a real Home Screen install, not just a narrow browser
+falls inside the viewport and publishes it as `--sab` for the bottom controls, sheets
+and toasts. Test layout changes in a real Home Screen install, not just a narrow browser
 window — they behave differently.
 
 **5. The mobile media query is duplicated.** `@media (max-width:820px),(pointer:coarse)
-and (max-width:900px)` appears in `css/style.css` (twice) and as `MQ` in `js/mobile.js`.
-Change all three together or the layout and `Mobile.on` disagree.
+and (max-width:900px)` appears in `css/style.css` (three times) and as `MQ` in
+`js/mobile.js`. Change them all together or the layout and `Mobile.on` disagree.
+
+**6. The phone screen is a second front end over the same panels.** Below the breakpoint
+the top bar and zoom bar are hidden and `#phoneUi` floats over a full-bleed canvas, after
+the YouTube Shorts editor. Its buttons carry `data-sheet` (open a panel as a bottom sheet)
+or `data-act` (handled in `Mobile.act`), and most just click the real desktop button, so
+a new toolbar action needs wiring in one place plus an entry in the menu or the rail. A
+closed sheet waits just below the screen, so anything that paints outside its box (a
+shadow, an outline) shows over the bottom buttons.
+
+**7. A move gesture takes no history until the pointer has really moved.** `startMove`
+calls `Store.beginAct()` on the first four pixels of travel, so a tap selects without
+leaving an undo step, and on a phone a tap on an already-selected text opens it for
+editing. Dropping a layer on the bin calls `Store.cancelAct()` and then removes it, so
+one undo brings it back where it was picked up.
 
 ### Emoji come from a bundled image pack
 

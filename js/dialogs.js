@@ -465,7 +465,7 @@
       }),
       Modal.btn('New blank', '', () => {
         if (Store.doc.layers.length && !confirm('Start a new empty canvas? Unsaved changes are lost.')) return;
-        Store.reset(); Modal.close(); App.afterLoad();
+        App.newDocument(); Modal.close();
       }),
       Modal.btn('Close', 'primary', Modal.close)
     ]);

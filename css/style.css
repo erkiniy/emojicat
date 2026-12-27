@@ -308,7 +308,6 @@ textarea{resize:vertical;min-height:54px;font-family:var(--font)}
 .lfx{font-size:10px;opacity:.75;flex:0 0 auto}
 
 /* ═════════════════════════ mobile ═════════════════════════ */
-.mobile-bar{display:none}
 .panel-more{display:none}
 .sheet-backdrop{display:none}
 
@@ -364,15 +363,17 @@ textarea{resize:vertical;min-height:54px;font-family:var(--font)}
     height:min(62dvh,560px);
     border:1px solid var(--line);border-bottom:0;
     border-radius:16px 16px 0 0;
-    box-shadow:0 -14px 40px rgba(0,0,0,.55);
-    padding-bottom:calc(var(--bar-h) + var(--sab));
+    box-shadow:none;
+    padding-bottom:calc(var(--sab) + 8px);
     transform:translateY(102%);
     transition:transform .22s cubic-bezier(.3,.9,.3,1);
     will-change:transform;
   }
   .panel-left{height:min(60dvh,560px)}
   .panel-more{height:auto;max-height:80dvh}
-  .panel-left.open,.panel-right.open,.panel-more.open{transform:translateY(0)}
+  /* the shadow belongs to an open sheet only: a closed one waits just below the
+     screen, and its shadow would reach up over the Edit and Next buttons */
+  .panel-left.open,.panel-right.open,.panel-more.open{transform:translateY(0);box-shadow:0 -14px 40px rgba(0,0,0,.55)}
   .panel-left[hidden],.panel-right[hidden],.panel-more[hidden]{display:flex}
 
   /* grab handle */
@@ -391,23 +392,6 @@ textarea{resize:vertical;min-height:54px;font-family:var(--font)}
   .panel-right.mode-layers .inspector{display:none}
   .panel-right.mode-layers .layers-list{max-height:none;flex:1;border-bottom:0}
   .panel-right.mode-style .layers-head,.panel-right.mode-style .layers-list{display:none}
-
-  /* ── bottom tab bar ── */
-  .mobile-bar{
-    display:flex;flex:0 0 auto;z-index:70;
-    height:auto;min-height:var(--bar-h);
-    padding-bottom:var(--sab);
-    box-sizing:content-box;
-    background:var(--bg-2);border-top:1px solid var(--line);
-  }
-  .mobile-bar button{
-    flex:1;background:none;border:0;color:var(--txt-faint);cursor:pointer;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
-    font-size:10px;letter-spacing:.2px;padding:0;
-  }
-  .mobile-bar button .mi{font-size:17px;line-height:1.1;filter:grayscale(.4);opacity:.8}
-  .mobile-bar button.on{color:var(--accent)}
-  .mobile-bar button.on .mi{filter:none;opacity:1}
 
   /* ── roomier touch targets ── */
   .emoji-cell{height:40px;font-size:25px}
@@ -436,7 +420,7 @@ textarea{resize:vertical;min-height:54px;font-family:var(--font)}
   }
   .modal-root{place-items:end center}
   .preset-grid{grid-template-columns:repeat(2,1fr)}
-  .toast{bottom:calc(var(--bar-h) + var(--sab) + 16px)}
+  .toast{bottom:calc(var(--sab) + 128px)}
 }
 
 @media (max-width:420px){
@@ -456,10 +440,10 @@ textarea{resize:vertical;min-height:54px;font-family:var(--font)}
 }
 
 /* iOS keeps a strip below a Home Screen install's layout viewport that the page
-   cannot paint into — only the body background propagates there. Colouring the
-   body like the tab bar makes the bar read as running to the bottom edge. */
+   cannot paint into — only the body background propagates there. Black matches
+   the full-bleed stage above it, so the strip reads as part of the canvas. */
 @media (display-mode: standalone),(display-mode: fullscreen){
-  body{background:var(--bg-2)}
+  body{background:#000}
 }
 
 /* Touch targets stay comfortable even where the desktop layout is kept
@@ -519,3 +503,113 @@ body.dragging-emoji .sheet-backdrop{pointer-events:none}
 .set-emoji{display:flex;gap:6px;font-size:26px;line-height:1}
 .set-more{margin-top:12px;color:var(--txt-dim);font-size:12px}
 .set-more summary{cursor:pointer;margin-bottom:8px}
+
+/* ═════════════════════════ phone editing screen ═════════════════════════ */
+/* Controls float over a full-bleed canvas, after the YouTube Shorts editor. */
+.yt-ui{display:none}
+.yt-circle{
+  width:42px;height:42px;border-radius:50%;border:0;padding:0;flex:0 0 auto;
+  background:rgba(28,28,30,.74);color:#fff;display:grid;place-items:center;cursor:pointer;
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+}
+.yt-circle[disabled]{opacity:.35}
+.yt-circle svg,.yt-ui svg,.tx svg{width:22px;height:22px;display:block}
+.lgrip{display:none}
+
+@media (max-width:820px),(pointer:coarse) and (max-width:900px){
+  body{background:#000}
+  .topbar,.stage-bar{display:none}
+  .stage-wrap,.stage{background:#000}
+  .stage{padding:0}
+  .canvas-holder,.canvas-holder canvas{box-shadow:none;border-radius:0}
+
+  .yt-ui{
+    display:block;position:absolute;inset:0;z-index:40;pointer-events:none;color:#fff;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .yt-ui button{pointer-events:auto;font:inherit;color:inherit;cursor:pointer;-webkit-appearance:none;appearance:none}
+  .yt-top,.yt-rail,.yt-bottom{transition:opacity .15s}
+
+  .yt-top{
+    position:absolute;left:12px;right:12px;top:calc(var(--sat) + 8px);
+    display:flex;align-items:center;gap:10px;
+  }
+  .yt-title{
+    flex:1;min-width:0;height:42px;border-radius:21px;border:0;padding:0 16px;
+    background:rgba(28,28,30,.74);font-size:15px;font-weight:600;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  }
+  .yt-history{display:flex;gap:8px}
+
+  .yt-rail{
+    position:absolute;right:12px;top:50%;transform:translateY(-50%);
+    display:flex;flex-direction:column;gap:4px;padding:8px 5px;border-radius:27px;
+    background:rgba(28,28,30,.74);
+    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  }
+  .yt-rail button{width:44px;height:46px;border:0;padding:0;background:none;display:grid;place-items:center;border-radius:16px}
+  .yt-rail button.on{background:rgba(255,255,255,.18)}
+  .yt-rail button.dim{opacity:.45}
+  .yt-aa{font-size:19px;font-weight:700;letter-spacing:-.5px}
+
+  .yt-bottom{
+    position:absolute;left:0;right:0;bottom:0;padding:6px 14px calc(var(--sab) + 12px);
+    pointer-events:auto;touch-action:none;
+  }
+  .yt-hint{
+    display:flex;flex-direction:column;align-items:center;margin-bottom:10px;
+    font-size:13px;color:rgba(255,255,255,.88);text-shadow:0 1px 3px #000;
+  }
+  .yt-hint svg{width:20px;height:20px}
+  .yt-buttons{display:flex;gap:12px}
+  .yt-buttons button{
+    flex:1;height:46px;border-radius:23px;border:0;font-size:16px;font-weight:650;
+    display:flex;align-items:center;justify-content:center;gap:8px;
+  }
+  .yt-edit{background:rgba(40,40,42,.94)}
+  .yt-ui .yt-next{background:#fff;color:#0f0f0f}
+
+  /* while a layer is being dragged the controls step aside for the bin */
+  .yt-bin{
+    position:absolute;left:50%;bottom:calc(var(--sab) + 28px);width:58px;height:58px;margin-left:-29px;
+    border-radius:50%;background:rgba(28,28,30,.88);display:grid;place-items:center;
+    opacity:0;transform:scale(.8);transition:opacity .15s,transform .15s,background .15s;
+  }
+  .yt-ui.dragging .yt-top,.yt-ui.dragging .yt-rail,.yt-ui.dragging .yt-bottom{opacity:0;pointer-events:none}
+  .yt-ui.dragging .yt-bin{opacity:1;transform:scale(1)}
+  .yt-bin.hot{background:#e5393b;transform:scale(1.22)}
+
+  /* a grip on each layer row, since HTML drag-and-drop does not start from a touch */
+  .lgrip{
+    display:grid;place-items:center;flex:0 0 auto;width:30px;height:34px;margin:-6px 0 -6px -4px;
+    color:var(--txt-faint);font-size:17px;touch-action:none;cursor:grab;
+  }
+}
+
+/* ───────────────────────── full-screen text entry ───────────────────────── */
+.tx{
+  position:fixed;left:0;right:0;top:0;height:100%;z-index:90;
+  display:flex;flex-direction:column;background:rgba(0,0,0,.74);color:#fff;
+}
+.tx[hidden]{display:none}
+.tx-top{display:flex;align-items:center;justify-content:space-between;padding:calc(var(--sat) + 8px) 12px 8px}
+.tx-tools{display:flex;gap:10px}
+.tx-tool{
+  width:42px;height:42px;border-radius:50%;border:0;padding:0;cursor:pointer;
+  background:rgba(60,60,64,.82);color:#fff;font-size:17px;font-weight:700;display:grid;place-items:center;
+}
+.tx-tool.on{background:#fff;color:#000}
+.tx-done{height:38px;padding:0 18px;border-radius:19px;border:0;background:#fff;color:#0f0f0f;font-weight:650;font-size:15px;cursor:pointer}
+.tx-field{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:0 22px;overflow-y:auto}
+#txInput{
+  width:100%;background:none;border:0;outline:0;box-shadow:none;border-radius:0;padding:0;
+  color:#fff;caret-color:#fff;text-align:center;font-size:34px;line-height:1.22;font-weight:700;
+  resize:none;overflow:hidden;min-height:0;user-select:text;-webkit-user-select:text;
+}
+#txInput::placeholder{color:rgba(255,255,255,.45)}
+.tx-colors{display:flex;gap:13px;padding:10px 16px 12px;overflow-x:auto;scrollbar-width:none}
+.tx-colors::-webkit-scrollbar{display:none}
+.tx-dot{flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:2px solid rgba(255,255,255,.9);padding:0;cursor:pointer}
+.tx-dot.on{box-shadow:0 0 0 2px #000,0 0 0 4px #fff}
+.more-name{margin-bottom:12px}
