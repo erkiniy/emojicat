@@ -335,6 +335,7 @@
           ta,
           this.row('Font', fontSel),
           this.slider('Size', () => l.size, v => l.size = v, 8, Math.round(Store.doc.width), 1, v => Math.round(v) + 'px'),
+          this.slider('Weight', () => l.thick || 0, v => l.thick = v, 0, 0.2, 0.005, v => Math.round(v * 100) + '%'),
           this.slider('Tracking', () => l.tracking || 0, v => l.tracking = v, -20, 60, 1, v => Math.round(v)),
           U.el('div', { class: 'btn-row' }, [
             this.toggle('Bold', () => l.weight >= 700, v => l.weight = v ? 700 : 400),

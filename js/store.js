@@ -12,7 +12,7 @@
  *
  * layer (shared) = { id, type, name, x, y, rotation, opacity, visible, locked, groupId, flipX, flipY }
  *   type 'emoji' → { char, size }
- *   type 'text'  → { text, size, font, weight, italic, color, stroke, strokeColor,
+ *   type 'text'  → { text, size, font, weight, italic, color, thick, stroke, strokeColor,
  *                    shadow, shadowColor, shadowBlur, shadowX, shadowY, tracking }
  */
 (function (global) {
@@ -186,6 +186,7 @@
         font: 'Impact, "Arial Black", system-ui, sans-serif',
         weight: 700, italic: false, color: '#ffffff',
         stroke: 6, strokeColor: '#000000',
+        thick: 0,            // extra weight in the fill colour, as a fraction of the size
         tracking: 0,
         sx: 1, sy: 1, rotation: 0, opacity: 1, visible: true, locked: false,
         flipX: false, flipY: false, groupId: null

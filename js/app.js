@@ -9,7 +9,7 @@
 
   /* Bumped by hand on each deploy, so a screenshot of the More sheet says which
      build a phone is actually running — a Home Screen install caches hard. */
-  const BUILD = '2026-12-27b';
+  const BUILD = '2026-12-27c';
 
   const App = {
     BUILD: BUILD,
@@ -36,7 +36,7 @@
       Layers.init();
       Inspector.init();
       Mobile.init();
-      Picker.init((ch, pos) => this.addEmoji(ch, pos));
+      Picker.init((ch, pos) => (Picker.isSymbol(ch) ? this.addSymbol(ch, pos) : this.addEmoji(ch, pos)));
 
       Store.on('change', () => { Renderer.paint(); this.syncChrome(); });
       Store.on('paint', () => Renderer.paint());   /* paint() also redraws the overlay */
@@ -203,6 +203,36 @@
         if (bg.imageOpacity == null) bg.imageOpacity = 1;
       });
       U.toast('Background set');
+    },
+
+    /**
+     * A face part from the symbol palette: a one-character text layer in the
+     * symbol font, in the chosen ink, a little heavier than the font draws it.
+     */
+    addSymbol(ch, pos) {
+      const d = Store.doc;
+      const p = pos || (Mobile.on ? Mobile.visibleCentre() : { x: d.width / 2, y: d.height / 2 });
+      const l = Store.newTextLayer(ch, p.x, p.y);
+      l.name = ch;
+      l.size = Math.round(Math.min(d.width, d.height) * 0.2);
+      l.font = Picker.SYMBOL_FONT;
+      l.weight = 400;
+      l.color = Picker.ink || this.inkFor(p);
+      l.stroke = 0;
+      l.thick = 0.035;
+      Store.add(l);
+    },
+
+    /** Black over something light, white over something dark, judged from the canvas. */
+    inkFor(p) {
+      try {
+        const k = Renderer.zoom * Renderer.dpr;
+        const px = Renderer.bctx.getImageData(Math.round(p.x * k), Math.round(p.y * k), 1, 1).data;
+        const lum = px[3] < 30 ? 0 : 0.299 * px[0] + 0.587 * px[1] + 0.114 * px[2];
+        return lum > 110 ? '#000000' : '#ffffff';
+      } catch (e) {
+        return '#000000';          // a tainted canvas cannot be read back
+      }
     },
 
     addText() {

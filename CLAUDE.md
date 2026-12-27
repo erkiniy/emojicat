@@ -120,6 +120,13 @@ served and the system font on `file://`, and a saved preference overrides both.
 - **Text layers are laid out by grapheme** (`U.graphemes`, `Renderer.layoutLine`), with
   emoji set as one-em pictures. Splitting text by code point breaks flags, families and
   skin tones apart.
+- **Face parts are text, not emoji.** The `sym` tab of the picker (`SYMBOLS` in
+  `js/picker.js`) offers plain Unicode symbols for eyes, brows and mouths; they are
+  added by `App.addSymbol` as one-character text layers in `Picker.SYMBOL_FONT`. They
+  are drawn by the system's fonts, so the list is limited to glyphs every platform
+  carries, `Picker.drawable()` hides any a device lacks, and characters that also have
+  an emoji drawing carry U+FE0E to ask for the text one. A text layer's `thick` is extra
+  weight in its own colour, as a fraction of `size`, because those fonts have no bold.
 - File names are `emoji_u<hex>_<hex>.svg`: at least four hex digits, U+FE0F dropped.
   `assets/emoji/README.txt` records the upstream commit; the only change to the files is
   an explicit `width`/`height` on each root element, which Firefox needs to draw an SVG

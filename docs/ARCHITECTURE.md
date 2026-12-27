@@ -50,7 +50,7 @@ visible, locked, flipX, flipY, groupId, fx? }` where `x`/`y` are the **centre** 
 | Type | Extra fields | `size` means |
 | --- | --- | --- |
 | `emoji` | `char` | font pixels |
-| `text` | `text, font, weight, italic, color, stroke, strokeColor, tracking` | font pixels |
+| `text` | `text, font, weight, italic, color, thick, stroke, strokeColor, tracking` | font pixels |
 | `image` | `src` (data URL), `iw`, `ih` | width in doc px |
 
 Grouped layers are kept contiguous in the array so the layers panel can render a group

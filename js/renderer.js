@@ -143,7 +143,7 @@
       lines.forEach(line => { w = Math.max(w, this.measureLine(ctx, line, l.tracking || 0, l.size)); });
       ctx.restore();
       const lh = l.size * 1.16;
-      const pad = (l.stroke || 0);
+      const pad = (l.stroke || 0) + (l.thick || 0) * l.size;
       return { w: Math.max(w + pad, 4), h: Math.max(lines.length * lh + pad, 4) };
     },
 
@@ -423,15 +423,21 @@
         const parts = this.layoutLine(ctx, line, l.size);
         let x = -this.lineWidth(parts, tracking) / 2;
         const y = y0 + i * lh;
-        if (l.stroke > 0) {
-          ctx.lineWidth = l.stroke;
-          ctx.strokeStyle = l.strokeColor || '#000';
+        /* `thick` fattens the glyph in its own colour: system fonts have no bold for
+           most symbols, and a brow or an eye wants a heavier line than they are drawn
+           with. The outline goes outside it, so it is drawn first and wider. */
+        const fat = (l.thick || 0) * l.size;
+        const strokePass = (width, colour) => {
+          ctx.lineWidth = width;
+          ctx.strokeStyle = colour;
           let sx = x;
           parts.forEach(p => {
             if (!p.emoji) ctx.strokeText(p.g, sx, y);       // pictures take no outline
             sx += p.w + tracking;
           });
-        }
+        };
+        if (l.stroke > 0) strokePass(l.stroke + fat, l.strokeColor || '#000');
+        if (fat > 0) strokePass(fat, l.color || '#fff');
         ctx.fillStyle = l.color || '#fff';
         parts.forEach(p => {
           if (p.emoji) {

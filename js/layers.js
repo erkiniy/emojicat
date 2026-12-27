@@ -127,7 +127,11 @@
       else if (l.type === 'image') {
         thumb = U.el('div', { class: 'lthumb pic' });
         thumb.style.backgroundImage = 'url("' + l.src + '")';
-      } else thumb = U.el('div', { class: 'lthumb text', text: 'T' });
+      } else {
+        /* a one- or two-character text is a face part: show the character itself */
+        const parts = U.graphemes(String(l.text || '').trim());
+        thumb = U.el('div', { class: 'lthumb text', text: parts.length && parts.length <= 2 ? parts.join('') : 'T' });
+      }
 
       const name = U.el('div', {
         class: 'lname' + (l.locked ? ' locked' : ''),

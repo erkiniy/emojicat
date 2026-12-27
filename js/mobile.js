@@ -71,6 +71,7 @@
     /** Rail and top-row buttons that act straight away instead of opening a sheet. */
     act(name) {
       if (name === 'text') this.openText(null);
+      else if (name === 'symbols') { this.open('picker'); Picker.show('sym'); }
       else if (name === 'image') U.$('#btnImage').click();
       else if (name === 'undo') Store.undo();
       else if (name === 'redo') Store.redo();
@@ -176,7 +177,7 @@
     initText() {
       this.tx = U.$('#textEntry');
       this.txInput = U.$('#txInput');
-      this.txState = { color: '#ffffff', font: 0, outline: true };
+      this.txState = { color: '#ffffff', font: Inspector.FONTS[0][0], outline: true };
 
       const row = U.$('#txColors');
       TX_COLORS.forEach(c => row.appendChild(U.el('button', {
@@ -188,7 +189,12 @@
         const b = e.target.closest('.tx-dot');
         if (b) keep(() => { this.txState.color = b.dataset.color; })();
       });
-      U.$('#txFont').onclick = keep(() => { this.txState.font = (this.txState.font + 1) % Inspector.FONTS.length; });
+      /* a font from outside the list (the symbol font) is kept until the first press */
+      U.$('#txFont').onclick = keep(() => {
+        const fonts = Inspector.FONTS;
+        const at = fonts.findIndex(f => f[0] === this.txState.font);
+        this.txState.font = fonts[(at + 1) % fonts.length][0];
+      });
       U.$('#txOutline').onclick = keep(() => { this.txState.outline = !this.txState.outline; });
       U.$('#txDone').onclick = () => this.closeText(true);
       U.$('#txCancel').onclick = () => this.closeText(false);
@@ -220,12 +226,9 @@
       const fonts = Inspector.FONTS;
       this.txLayer = layer || null;
       this.txState = layer
-        ? {
-          color: layer.color || '#ffffff',
-          font: Math.max(0, fonts.findIndex(f => f[0] === layer.font)),
-          outline: (layer.stroke || 0) > 0
-        }
-        : Object.assign({ color: '#ffffff', font: 0, outline: true }, this._lastText || {});
+        ? { color: layer.color || '#ffffff', font: layer.font, outline: (layer.stroke || 0) > 0 }
+        : Object.assign({ color: '#ffffff', font: fonts[0][0], outline: true }, this._lastText || {});
+      this.txState.outlineWas = this.txState.outline;
       this.txInput.value = layer ? layer.text : '';
       this.tx.hidden = false;
       this.paintText();
@@ -237,7 +240,7 @@
     },
 
     paintText() {
-      const s = this.txState, font = Inspector.FONTS[s.font][0], inp = this.txInput;
+      const s = this.txState, font = s.font, inp = this.txInput;
       inp.style.color = s.color;
       inp.style.caretColor = s.color;
       inp.style.fontFamily = font;
@@ -269,8 +272,9 @@
       this.txLayer = null;
       if (!commit) return;
 
-      this._lastText = { color: s.color, font: s.font, outline: s.outline };
-      const font = Inspector.FONTS[s.font][0];
+      /* only a brand-new text sets the style the next one starts with */
+      if (!l) this._lastText = { color: s.color, font: s.font, outline: s.outline };
+      const font = s.font;
       const title = t => t.split('\n')[0].slice(0, 22) || 'Text';
 
       if (l) {
@@ -281,7 +285,9 @@
           l.name = title(text);
           l.color = s.color;
           l.font = font;
-          this.setOutline(l, s);
+          /* an outline set by hand in Style survives an edit that did not toggle it */
+          if (s.outline !== s.outlineWas) this.setOutline(l, s);
+          else if (l.stroke > 0) l.strokeColor = this.contrast(s.color);
         });
         return;
       }

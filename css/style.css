@@ -613,3 +613,15 @@ body.dragging-emoji .sheet-backdrop{pointer-events:none}
 .tx-dot{flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:2px solid rgba(255,255,255,.9);padding:0;cursor:pointer}
 .tx-dot.on{box-shadow:0 0 0 2px #000,0 0 0 4px #fff}
 .more-name{margin-bottom:12px}
+
+/* ───────────────────────── face-parts palette ───────────────────────── */
+.sym-tab{font-size:15px;font-weight:600;color:var(--txt)}
+.emoji-cell.sym{color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI Symbol","Apple Symbols","Noto Sans Symbols 2",sans-serif}
+.ink-row{display:flex;gap:9px;flex-wrap:wrap;padding:2px 2px 4px}
+.ink-dot{
+  width:24px;height:24px;border-radius:50%;padding:0;cursor:pointer;flex:0 0 auto;
+  border:2px solid rgba(255,255,255,.55);font-size:11px;font-weight:700;line-height:1;color:var(--txt);
+}
+.ink-dot.auto{background:linear-gradient(135deg,#000 0 50%,#fff 50% 100%);color:transparent}
+.ink-dot.on{box-shadow:0 0 0 2px var(--bg-2),0 0 0 4px var(--accent)}
+.yt-sym{font-size:19px;font-weight:600}

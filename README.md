@@ -172,6 +172,28 @@ Select several layers and the whole section applies to all of them at once. Laye
 carrying effects are marked ✨ in the layers list, and *Clear* strips them. Effects are
 drawn into the PNG export at full resolution, so a sticker border stays crisp at 4×.
 
+## Face parts
+
+Faces on these characters are not emoji: the eyes, brows and mouths are plain text
+symbols — a ring, an arc, an outlined triangle — sized, turned and stretched into
+place. The picker keeps a palette of them under the `ツ` tab (and behind the `ツ` button
+on the phone rail): eyes, brows and curves, mouths and noses, triangles and arrows,
+shapes, and marks.
+
+Tapping one adds it as a one-character text layer, so everything a text layer can do
+applies: any colour, stretch it wider with the side handles, rotate it, restack it.
+Two things are specific to them:
+
+- **Ink.** The dots at the top of the palette set the colour new symbols arrive in. The
+  first one is automatic: black over something light, white over something dark.
+- **Weight.** System fonts draw most symbols with a thin line and have no bold for them,
+  so text layers have a *Weight* slider in Style that thickens the glyph in its own
+  colour. Symbols start a little heavy; the slider takes them from hairline to marker.
+
+The symbols come from the fonts on your device, since no single font covers them all,
+so their exact shapes differ a little between phones. Anything a device cannot draw is
+left off its palette.
+
 ## Letters
 
 Two different things, because they are useful for different jobs:
