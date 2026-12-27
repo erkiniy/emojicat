@@ -132,7 +132,9 @@ button a `data-act` and a line in `Mobile.act()`, rather than duplicating the lo
 
 ## Persistence
 
-Three `localStorage` keys: `emojicat.current` (debounced autosave of the open document),
+Three `localStorage` keys: `emojicat.current` (debounced autosave of the open document, written at once by
+`Store.flushPending()` when the page is hidden or unloaded, so a phone that drops a
+backgrounded app does not lose the last edit),
 `emojicat.projects` (named saves), `emojicat.prefs` (recents, skin tone, emoji back-end,
 word-art settings, collapsed sections). `U.storage` degrades to an in-memory object when
 a browser blocks storage on `file://`, and reports quota failures so the UI can tell the

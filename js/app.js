@@ -389,7 +389,12 @@
       window.addEventListener('pointerup', e => { if (this.pointers.has(e.pointerId)) end(e); });
       window.addEventListener('pointercancel', e => { if (this.pointers.has(e.pointerId)) end(e); });
       window.addEventListener('blur', () => this.dropPointers());
-      document.addEventListener('visibilitychange', () => { if (document.hidden) this.dropPointers(); });
+
+      /* a phone can freeze or drop a backgrounded app without warning, and the autosave
+         delay may never run out: finish any gesture and save on the way out */
+      const leave = () => { this.dropPointers(); Store.flushPending(); };
+      document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
+      window.addEventListener('pagehide', leave);
 
       /* no long-press menu, magnifier or selection on the canvas */
       ov.addEventListener('contextmenu', e => e.preventDefault());

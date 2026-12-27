@@ -91,7 +91,7 @@
     emit(evt, payload) { (this._listeners[evt] || []).forEach(fn => fn(payload)); },
 
     /** Everything changed (layers added/removed/reordered, doc props). */
-    changed() { this.emit('change'); this.autosave(); },
+    changed() { this._dirty = true; this.emit('change'); this.autosave(); },
     /** Live repaint during a gesture — no layers-panel or inspector rebuild. */
     touched() { this.emit('paint'); },
     selectionChanged() { this.emit('select'); },
@@ -352,6 +352,7 @@
 
     autosave: U.debounce(function () {
       let ok = false;
+      Store._dirty = false;
       try {
         ok = U.storage.set(KEY_CURRENT, JSON.stringify({ doc: Store.doc, projectId: Store.projectId, at: Date.now() }));
       } catch (e) { ok = false; }
@@ -362,13 +363,22 @@
       }
     }, 450),
     _warnedQuota: false,
+    _dirty: false,
 
     /** Write the open document now, without waiting for the autosave delay. */
     flush() {
+      this._dirty = false;
       try {
         U.storage.set(KEY_CURRENT, JSON.stringify({ doc: Store.doc, projectId: Store.projectId, at: Date.now() }));
       } catch (e) { /* nothing more to try */ }
     },
+
+    /**
+     * Save only if a change is still waiting for the autosave delay. Used when the app is
+     * hidden: writing unconditionally would let an idle tab overwrite a newer save from
+     * another one.
+     */
+    flushPending() { if (this._dirty) this.flush(); },
 
     restoreAutosave() {
       const raw = U.storage.get(KEY_CURRENT);

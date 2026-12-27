@@ -223,7 +223,8 @@ can recolour a letter by swapping individual tiles, or ungroup and scatter them.
 ## Saving and exporting
 
 `Save` keeps the project in the browser's local storage, and whatever you have open is
-autosaved and restored next time. `Open` lists saved projects and can **Export file** a
+autosaved and restored next time — half a second after each change, and straight away
+when the app goes to the background or is closed. `Open` lists saved projects and can **Export file** a
 `.emojicat.json` you can keep, move between machines or re-import.
 
 `Export PNG` renders at 1×–4× the canvas size, with an optional transparent background,
