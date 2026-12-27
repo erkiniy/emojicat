@@ -79,9 +79,12 @@ New documents on a phone are 1080×1920 on black; existing ones keep their shape
 | Gesture | What it does |
 | --- | --- |
 | Tap a layer | Select it |
-| Drag | Move it |
+| Drag a layer | Move it — a finger on the item itself never resizes it |
+| Drag a corner handle | Make it bigger or smaller, keeping its proportions |
+| Drag the round handle | Turn it |
 | Drag onto the bin | Delete it — the bin appears at the bottom while you drag |
 | Pinch **on the selection** | Scale and turn it |
+| Hold a layer, add a second finger anywhere | The same, for items too small to pinch |
 | Pinch **anywhere else** | Zoom the canvas around your fingers |
 | One finger on empty canvas | Pan the view |
 | Tap a selected text | Edit it |
@@ -89,6 +92,11 @@ New documents on a phone are 1080×1920 on black; existing ones keep their shape
 | Hold an emoji, then drag | Place it exactly where you let go — even with the sheet open |
 | Drag a row's ≡ grip in `Edit` | Restack the layers |
 | Drag a sheet's handle down | Close it |
+
+For a finger the selection frame sits a little outside the item and has only the four
+corner handles and the round rotate handle. The side handles that stretch one axis are
+left to the mouse, because under a thumb they were caught by accident; on a phone,
+stretching lives in `W×` / `H×` under Style.
 
 **Text** is typed in a full-screen entry with the phone's own keyboard, emoji keyboard
 included: pick a colour from the dots, cycle the font with `Aa`, switch the outline on
@@ -181,7 +189,8 @@ on the phone rail): eyes, brows and curves, mouths and noses, triangles and arro
 shapes, and marks.
 
 Tapping one adds it as a one-character text layer, so everything a text layer can do
-applies: any colour, stretch it wider with the side handles, rotate it, restack it.
+applies: any colour, stretch it wider (the side handles, or `W×` / `H×` under Style on a
+phone), rotate it, restack it.
 Two things are specific to them:
 
 - **Ink.** The dots at the top of the palette set the colour new symbols arrive in. The

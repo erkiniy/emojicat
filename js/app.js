@@ -296,16 +296,29 @@
 
       ov.addEventListener('pointerdown', e => {
         if (e.button !== 0) return;
-        if (e.pointerType === 'touch') Renderer.touchMode = true;
+        /* the frame is drawn differently for a finger and a mouse; follow whichever is in use */
+        const touch = e.pointerType === 'touch';
+        if (touch !== Renderer.touchMode && (touch || e.pointerType === 'mouse')) {
+          Renderer.touchMode = touch;
+          Renderer.paintOverlay();
+        }
 
         this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        if (this.pointers.size === 2) { this.endGesture(); this.startPinch(); return; }
+        if (this.pointers.size === 2) {
+          /* a second finger joining one that already holds the selection pinches it, wherever it lands */
+          const held = !!(this.gesture && this.gesture.holds);
+          this.endGesture(true);
+          this.startPinch(held);
+          return;
+        }
         if (this.pointers.size > 2) return;
 
         try { ov.setPointerCapture(e.pointerId); } catch (err) { /* synthetic or stale pointer */ }
         const sp = this.screenPt(e);
         const dp = Renderer.toDoc(e.clientX, e.clientY);
-        const handle = Renderer.handleAt(sp.x, sp.y);
+        /* with a finger the artwork itself always moves: a handle only takes a touch that lands outside it */
+        const onArt = Renderer.touchMode && Renderer.inSelection(sp.x, sp.y, false);
+        const handle = onArt ? null : Renderer.handleAt(sp.x, sp.y);
 
         if (handle && Store.selection.length) {
           this.startTransform(handle, dp, e);
@@ -331,6 +344,9 @@
             }
           }
           this.startMove(dp, e, wasSelected ? Store.find(hit) : null);
+        } else if (Renderer.touchMode && Store.editable().length && Renderer.inSelection(sp.x, sp.y, true)) {
+          /* the gap between a small item and its frame still belongs to the item */
+          this.startMove(dp, e, null);
         } else {
           if (!e.shiftKey && !this.multiSelect) Store.clearSelection();
           if (e.pointerType === 'touch') this.startPan(e);
@@ -388,8 +404,9 @@
       }, { passive: false });
     },
 
-    endGesture() {
-      if (this.gesture) { this.gesture.end(); this.gesture = null; }
+    /** `interrupted` is true when a second finger takes over: the gesture is cut short, not released. */
+    endGesture(interrupted) {
+      if (this.gesture) { this.gesture.end(interrupted); this.gesture = null; }
       Renderer.guides = [];
       Renderer.marquee = null;
       Renderer.paintOverlay();
@@ -417,9 +434,10 @@
 
     /**
      * Pinching on top of the selection scales and turns it; pinching anywhere
-     * else zooms the canvas around the point between your fingers.
+     * else zooms the canvas around the point between your fingers. `held` means
+     * the first finger was already dragging the selection, which settles it.
      */
-    startPinch() {
+    startPinch(held) {
       const [p1, p2] = this.twoPoints();
       if (!p1 || !p2) return;
       const c0 = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
@@ -441,9 +459,9 @@
       const sel = Store.editable();
       const b = sel.length ? Renderer.bounds(sel) : null;
       const pad = 44 / Renderer.zoom;
-      const onSelection = b &&
+      const onSelection = b && (held ||
         docC0.x > b.x - pad && docC0.x < b.x + b.w + pad &&
-        docC0.y > b.y - pad && docC0.y < b.y + b.h + pad;
+        docC0.y > b.y - pad && docC0.y < b.y + b.h + pad);
 
       if (onSelection) {
         const snap = sel.map(l => ({ l: l, x: l.x, y: l.y, size: l.size, rotation: l.rotation || 0 }));
@@ -454,7 +472,8 @@
             if (!n) return;
             const k = U.clamp(n.d / d0, 0.05, 20);
             let delta = norm(U.rad2deg(n.a - a0));
-            if (Math.abs(delta) < 4) delta = 0;            // ignore an accidental tilt
+            /* ignore an accidental tilt, then turn smoothly from where the dead zone ends */
+            delta = Math.abs(delta) < 4 ? 0 : delta - 4 * Math.sign(delta);
             const docC1 = Renderer.toDoc(n.c.x, n.c.y);
             const dx = docC1.x - docC0.x, dy = docC1.y - docC0.y;
             snap.forEach(s => {
@@ -500,6 +519,7 @@
       let moved = false;
 
       this.gesture = {
+        holds: true,
         move: ev => {
           if (!moved) {
             /* a tap that wobbles a pixel or two is still a tap, and leaves no undo step */
@@ -525,10 +545,10 @@
           Store.touched();
           this.syncChrome();
         },
-        end: () => {
-          const binned = bin && bin.hide();
+        end: interrupted => {
+          const binned = bin && bin.hide() && !interrupted;
           if (!moved) {
-            if (tapped && tapped.type === 'text' && Mobile.on) Mobile.openText(tapped);
+            if (!interrupted && tapped && tapped.type === 'text' && Mobile.on) Mobile.openText(tapped);
             return;
           }
           if (binned) {
@@ -610,6 +630,7 @@
       if (handle === 'rot') {
         const a0 = Math.atan2(dp.y - centre.y, dp.x - centre.x);
         this.gesture = {
+          holds: true,
           move: ev => {
             const p = Renderer.toDoc(ev.clientX, ev.clientY);
             let delta = U.rad2deg(Math.atan2(p.y - centre.y, p.x - centre.x) - a0);
@@ -638,6 +659,7 @@
       const localCentres = snapshot.map(s => toLocal({ x: s.x, y: s.y }));
 
       this.gesture = {
+        holds: true,
         move: ev => {
           const v = toLocal(Renderer.toDoc(ev.clientX, ev.clientY));
           const kx = Math.abs(d0.x) > 1e-3 ? U.clamp((v.x - anchor.x) / d0.x, 0.02, 40) : 1;

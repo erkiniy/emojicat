@@ -9,6 +9,9 @@
 
   const HANDLE = 7;          // half-size of a transform handle, in screen px
   const ROT_GAP = 26;        // distance of the rotate handle above the box, screen px
+  const ROT_GAP_TOUCH = 36;  // the same for a finger, clear of the corner handles
+  const TOUCH_PAD = 14;      // how far outside the artwork a finger's frame sits, screen px
+  const TOUCH_MIN = 30;      // least half-size of that frame, so its corners never crowd a small item
   const RING = 16;           // silhouette copies used to draw a sticker outline
   const EMOJI_ADVANCE = 1.06; // width of an emoji picture inside text, in ems
 
@@ -44,7 +47,7 @@
   const R = {
     board: null, overlay: null, holder: null,
     bctx: null, octx: null,
-    zoom: 1, autoFit: true, touchMode: false, dpr: Math.min(window.devicePixelRatio || 1, 2),
+    zoom: 1, autoFit: true, touchMode: !!(window.matchMedia && window.matchMedia('(pointer:coarse)').matches), dpr: Math.min(window.devicePixelRatio || 1, 2),
     guides: [],              // {type:'v'|'h', at:number} drawn while dragging
     marquee: null,           // {x0,y0,x1,y1} in doc space
 
@@ -517,8 +520,57 @@
       ctx.restore();
     },
 
-    drawFrame(ctx, c, z, multi) {
+    /** Doc-space corners of the selection: one layer's rotated box, or the shared bounds. */
+    selectionCorners() {
+      const sel = Store.selected();
+      if (!sel.length) return null;
+      if (sel.length === 1) return this.corners(sel[0]);
+      const b = this.bounds(sel);
+      return [{ x: b.x, y: b.y }, { x: b.x + b.w, y: b.y }, { x: b.x + b.w, y: b.y + b.h }, { x: b.x, y: b.y + b.h }];
+    },
+
+    /**
+     * The selection frame in screen px. For a mouse it hugs the artwork. For a finger it
+     * is pushed outwards and kept above a minimum size, so the handles sit clear of the
+     * item and a touch on the item itself can only mean "move".
+     */
+    frame(c, z) {
       const P = c.map(p => ({ x: p.x * z, y: p.y * z }));
+      if (!this.touchMode) return P;
+      const cx = (P[0].x + P[2].x) / 2, cy = (P[0].y + P[2].y) / 2;
+      const w = Math.hypot(P[1].x - P[0].x, P[1].y - P[0].y);
+      const h = Math.hypot(P[2].x - P[1].x, P[2].y - P[1].y);
+      const ux = w > 1e-6 ? (P[1].x - P[0].x) / w : 1, uy = w > 1e-6 ? (P[1].y - P[0].y) / w : 0;
+      const vx = h > 1e-6 ? (P[2].x - P[1].x) / h : -uy, vy = h > 1e-6 ? (P[2].y - P[1].y) / h : ux;
+      const hw = Math.max(w / 2 + TOUCH_PAD, TOUCH_MIN), hh = Math.max(h / 2 + TOUCH_PAD, TOUCH_MIN);
+      return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(s => ({
+        x: cx + s[0] * hw * ux + s[1] * hh * vx,
+        y: cy + s[0] * hw * uy + s[1] * hh * vy
+      }));
+    },
+
+    /**
+     * Is a screen-space point inside the selection? `loose` tests the frame as drawn,
+     * otherwise the artwork's own box.
+     */
+    inSelection(sx, sy, loose) {
+      const c = this.selectionCorners();
+      if (!c) return false;
+      const z = this.zoom;
+      const P = loose ? this.frame(c, z) : c.map(p => ({ x: p.x * z, y: p.y * z }));
+      let sign = 0;
+      for (let i = 0; i < 4; i++) {
+        const a = P[i], b = P[(i + 1) % 4];
+        const cr = (b.x - a.x) * (sy - a.y) - (b.y - a.y) * (sx - a.x);
+        if (Math.abs(cr) < 1e-9) continue;
+        if (sign && Math.sign(cr) !== sign) return false;
+        sign = Math.sign(cr);
+      }
+      return sign !== 0;
+    },
+
+    drawFrame(ctx, c, z, multi) {
+      const P = this.frame(c, z);
       ctx.strokeStyle = multi ? '#5ac8fa' : '#ffc94d';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -527,18 +579,13 @@
       ctx.stroke();
 
       /* rotate stalk, from the top edge midpoint */
-      const topMid = { x: (P[0].x + P[1].x) / 2, y: (P[0].y + P[1].y) / 2 };
-      const dx = P[1].x - P[0].x, dy = P[1].y - P[0].y;
-      const len = Math.hypot(dx, dy) || 1;
-      const nx = dy / len, ny = -dx / len;         // outward normal
-      const rot = { x: topMid.x + nx * ROT_GAP, y: topMid.y + ny * ROT_GAP };
+      const pts = this.handlePoints(c, z);
       ctx.beginPath();
-      ctx.moveTo(topMid.x, topMid.y);
-      ctx.lineTo(rot.x, rot.y);
+      ctx.moveTo((P[0].x + P[1].x) / 2, (P[0].y + P[1].y) / 2);
+      ctx.lineTo(pts.rot.x, pts.rot.y);
       ctx.stroke();
 
-      const pts = this.handlePoints(c, z);
-      const grow = this.touchMode ? 2 : 0;
+      const grow = this.touchMode ? 3 : 0;
       ctx.fillStyle = '#12151a';
       Object.keys(pts).forEach(key => {
         const p = pts[key];
@@ -551,36 +598,38 @@
       });
     },
 
-    /** Handle positions in *screen* (CSS px) space, keyed by role. */
+    /**
+     * Handle positions in *screen* (CSS px) space, keyed by role. A finger gets the four
+     * corners and the rotate handle only: the side handles stretch, and under a thumb
+     * they were grabbed by accident far more often than on purpose.
+     */
     handlePoints(c, z) {
-      const P = c.map(p => ({ x: p.x * z, y: p.y * z }));
+      const P = this.frame(c, z);
       const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
       const topMid = mid(P[0], P[1]);
       const dx = P[1].x - P[0].x, dy = P[1].y - P[0].y;
       const len = Math.hypot(dx, dy) || 1;
-      return {
+      const gap = this.touchMode ? ROT_GAP_TOUCH : ROT_GAP;
+      const pts = {
         nw: P[0], ne: P[1], se: P[2], sw: P[3],
-        n: topMid, e: mid(P[1], P[2]), s: mid(P[2], P[3]), w: mid(P[3], P[0]),
-        rot: { x: topMid.x + (dy / len) * ROT_GAP, y: topMid.y - (dx / len) * ROT_GAP }
+        rot: { x: topMid.x + (dy / len) * gap, y: topMid.y - (dx / len) * gap }
       };
+      if (!this.touchMode) {
+        pts.n = topMid; pts.e = mid(P[1], P[2]); pts.s = mid(P[2], P[3]); pts.w = mid(P[3], P[0]);
+      }
+      return pts;
     },
 
     /** Which handle (if any) is under a screen-space point? Fingers get a bigger target. */
     handleAt(sx, sy) {
       const slack = this.touchMode ? HANDLE + 12 : HANDLE + 2;
-      const sel = Store.selected();
-      if (!sel.length) return null;
-      let c;
-      if (sel.length > 1) {
-        const b = this.bounds(sel);
-        c = [{ x: b.x, y: b.y }, { x: b.x + b.w, y: b.y }, { x: b.x + b.w, y: b.y + b.h }, { x: b.x, y: b.y + b.h }];
-      } else {
-        c = this.corners(sel[0]);
-      }
+      const c = this.selectionCorners();
+      if (!c) return null;
       const pts = this.handlePoints(c, this.zoom);
       const keys = ['rot', 'nw', 'ne', 'se', 'sw', 'n', 'e', 's', 'w'];
       for (const k of keys) {
         const p = pts[k];
+        if (!p) continue;
         if (Math.abs(sx - p.x) <= slack && Math.abs(sy - p.y) <= slack) return k;
       }
       return null;

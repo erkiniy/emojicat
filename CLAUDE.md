@@ -109,6 +109,13 @@ leaving an undo step, and on a phone a tap on an already-selected text opens it 
 editing. Dropping a layer on the bin calls `Store.cancelAct()` and then removes it, so
 one undo brings it back where it was picked up.
 
+**8. The selection frame is not the same for a finger and a mouse.** `Renderer.touchMode`
+follows the pointer in use. With a finger, `Renderer.frame()` pushes the frame out from
+the artwork and keeps it above a minimum size, `handlePoints()` leaves out the four side
+handles, and a touch inside the artwork's own box always starts a move, never a
+transform (`Renderer.inSelection`). Read handle positions from `handlePoints()`; do not
+derive them from `corners()`, which is the artwork's box, not the frame's.
+
 ### Emoji come from a bundled image pack
 
 `assets/emoji/` holds Noto Color Emoji as 4,012 SVGs (51 MB): the flat Android set, so

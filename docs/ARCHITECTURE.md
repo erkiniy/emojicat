@@ -95,8 +95,14 @@ there is no separate export path to keep in sync.
 - On a phone a move also shows the bin: `Mobile.bin()` tracks the pointer, and releasing
   over it deletes the selection. A tap that never moves opens a selected text in the
   full-screen entry (`Mobile.openText`).
-- Two pointers → `startPinch()`. If the midpoint lands on the selection it scales and
-  rotates the selection; otherwise it zooms the view around that midpoint.
+- With a finger (`Renderer.touchMode`) the order changes: a touch inside the selected
+  artwork's own box moves it, a handle only takes a touch outside that box, and the gap
+  between a small item and its frame moves it too. The frame is drawn outside the
+  artwork (`Renderer.frame`) with corner and rotate handles only.
+- Two pointers → `startPinch()`. If the midpoint lands on the selection, or the first
+  finger was already holding the selection, it scales and rotates the selection;
+  otherwise it zooms the view around that midpoint. The gesture it replaces is ended
+  with `endGesture(true)`, so an interrupted tap does not count as a tap.
 
 All of them follow the same shape: snapshot the layers' starting values, mutate copies
 on every move, `Store.touched()`, and `Store.endAct()` on release. Transform maths runs
