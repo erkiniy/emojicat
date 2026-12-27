@@ -303,6 +303,9 @@
           Renderer.paintOverlay();
         }
 
+        /* a first finger means no other is down: anything still on the books is a touch the system took away */
+        if (e.isPrimary && (this.pointers.size || this.pinch || this.gesture)) this.dropPointers();
+
         this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (this.pointers.size === 2) {
           /* a second finger joining one that already holds the selection pinches it, wherever it lands */
@@ -382,6 +385,15 @@
       };
       ov.addEventListener('pointerup', end);
       ov.addEventListener('pointercancel', end);
+      /* the release can arrive elsewhere when the system takes the touch (a long press, a callout) */
+      window.addEventListener('pointerup', e => { if (this.pointers.has(e.pointerId)) end(e); });
+      window.addEventListener('pointercancel', e => { if (this.pointers.has(e.pointerId)) end(e); });
+      window.addEventListener('blur', () => this.dropPointers());
+      document.addEventListener('visibilitychange', () => { if (document.hidden) this.dropPointers(); });
+
+      /* no long-press menu, magnifier or selection on the canvas */
+      ov.addEventListener('contextmenu', e => e.preventDefault());
+      ov.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
 
       ov.addEventListener('dblclick', e => {
         const dp = Renderer.toDoc(e.clientX, e.clientY);
@@ -402,6 +414,13 @@
         e.preventDefault();
         Renderer.setZoom(Renderer.zoom * (e.deltaY < 0 ? 1.1 : 0.9));
       }, { passive: false });
+    },
+
+    /** Forget every finger and finish whatever they were doing, so a lost touch cannot jam the canvas. */
+    dropPointers() {
+      this.pointers.clear();
+      if (this.pinch) { this.pinch.end(); this.pinch = null; }
+      this.endGesture(true);
     },
 
     /** `interrupted` is true when a second finger takes over: the gesture is cut short, not released. */
