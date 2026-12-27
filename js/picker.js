@@ -39,7 +39,7 @@
   SYMBOLS.forEach(g => g[1].forEach(c => SYMBOL_SET.add(c)));
 
   /* ink for new symbols: '' picks black or white against whatever is underneath */
-  const INKS = ['', '#000000', '#ffffff', '#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#0a84ff', '#5e5ce6', '#ff2d92'];
+  const INKS = [''].concat(U.PALETTE);
 
   const Picker = {
     data: null,

@@ -615,6 +615,8 @@ body.dragging-emoji .sheet-backdrop{pointer-events:none}
 .tx-colors::-webkit-scrollbar{display:none}
 .tx-dot{flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:2px solid rgba(255,255,255,.9);padding:0;cursor:pointer}
 .tx-dot.on{box-shadow:0 0 0 2px #000,0 0 0 4px #fff}
+.tx-any{position:relative;overflow:hidden;background:conic-gradient(#ff3b30,#ffcc00,#34c759,#00c7be,#0a84ff,#af52de,#ff2d92,#ff3b30)}
+.tx-any input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;cursor:pointer}
 .more-name{margin-bottom:12px}
 
 /* ───────────────────────── face-parts palette ───────────────────────── */

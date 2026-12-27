@@ -99,8 +99,9 @@ left to the mouse, because under a thumb they were caught by accident; on a phon
 stretching lives in `W×` / `H×` under Style.
 
 **Text** is typed in a full-screen entry with the phone's own keyboard, emoji keyboard
-included: pick a colour from the dots, cycle the font with `Aa`, switch the outline on
-or off, then `Done`. Type a single emoji and it lands as an emoji layer rather than a
+included: pick a colour from the row of dots (it scrolls sideways, and the rainbow dot
+at the end opens the system picker for any colour), cycle the font with `Aa`, switch the
+outline on or off, then `Done`. Type a single emoji and it lands as an emoji layer rather than a
 text — the quickest way to add the pieces a character is built from. The keyboard shows
 your phone's emoji while you type; on the canvas they are drawn from the Android set.
 

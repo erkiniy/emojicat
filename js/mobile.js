@@ -14,7 +14,7 @@
   const MQ = '(max-width:820px),(pointer:coarse) and (max-width:900px)';
 
   /* colour dots offered while typing */
-  const TX_COLORS = ['#ffffff', '#000000', '#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#00c7be', '#0a84ff', '#5e5ce6', '#ff2d92'];
+  const TX_COLORS = U.PALETTE;
 
   const Mobile = {
     active: null,
@@ -183,11 +183,17 @@
       TX_COLORS.forEach(c => row.appendChild(U.el('button', {
         class: 'tx-dot', 'data-color': c, 'aria-label': 'Colour ' + c, style: { background: c }
       })));
+      /* the last dot is the system's own colour picker, for anything the row lacks */
+      this.txAny = U.el('input', { type: 'color', value: '#ffa6c9', 'aria-label': 'Any colour' });
+      row.appendChild(U.el('label', { class: 'tx-dot tx-any', title: 'Any colour' }, [this.txAny]));
+      this.txAny.addEventListener('input', () => { this.txState.color = this.txAny.value; this.paintText(); });
+      this.txAny.addEventListener('change', () => this.txInput.focus());
+
       /* every control hands focus back, so the keyboard never drops mid-edit */
       const keep = fn => () => { fn(); this.paintText(); this.txInput.focus(); };
       row.addEventListener('click', e => {
         const b = e.target.closest('.tx-dot');
-        if (b) keep(() => { this.txState.color = b.dataset.color; })();
+        if (b && b.dataset.color) keep(() => { this.txState.color = b.dataset.color; })();
       });
       /* a font from outside the list (the symbol font) is kept until the first press */
       U.$('#txFont').onclick = keep(() => {
@@ -248,7 +254,9 @@
       inp.style.webkitTextStroke = s.outline ? '3px ' + this.contrast(s.color) : '0';
       U.$('#txFont').style.fontFamily = font;
       U.$('#txOutline').classList.toggle('on', s.outline);
-      U.$$('.tx-dot', this.tx).forEach(d => d.classList.toggle('on', d.dataset.color === s.color));
+      const listed = TX_COLORS.indexOf(String(s.color).toLowerCase()) >= 0;
+      U.$$('.tx-dot', this.tx).forEach(d => d.classList.toggle('on',
+        d.dataset.color ? d.dataset.color === String(s.color).toLowerCase() : !listed));
     },
 
     growText() {

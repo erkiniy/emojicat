@@ -200,5 +200,20 @@
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
   };
 
+  /*
+   * The colour dots offered for text and face parts. White and black first, then the
+   * light pink people reach for most, then each hue with a pale partner.
+   */
+  U.PALETTE = [
+    '#ffffff', '#000000',
+    '#ffa6c9', '#ffd1e3', '#ff2d92',
+    '#ff3b30', '#ff9500', '#ffcba4',
+    '#ffcc00', '#fff3a3',
+    '#34c759', '#b8f2c2', '#00c7be',
+    '#a8d8ff', '#0a84ff', '#5e5ce6',
+    '#af52de', '#d0b8ff',
+    '#a2845e', '#9a9aa0'
+  ];
+
   global.U = U;
 })(window);
