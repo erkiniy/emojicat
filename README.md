@@ -279,7 +279,15 @@ git push
 ```
 
 A deploy takes under a minute; `gh api repos/erkiniy/emojicat/pages/builds/latest` shows
-its state. `.nojekyll` at the repo root tells Pages to serve the files as they are
+its state.
+
+Bump `EMOJICAT_BUILD` at the top of `index.html` with each deploy. Every stylesheet and
+script is requested with that stamp, so a new deploy can never be answered from a cache.
+The running app also asks the server for its stamp on launch and whenever it returns to
+the front: if nothing has been touched yet it reloads straight into the new build,
+otherwise it shows a *Reload* notice, and the open document is saved first either way.
+*Check for update* in the phone menu does the same on demand, and the menu's last block
+shows which build a device is running. `.nojekyll` at the repo root tells Pages to serve the files as they are
 instead of running Jekyll over them.
 
 ## Data

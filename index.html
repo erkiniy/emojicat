@@ -14,7 +14,15 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%90%B1%3C/text%3E%3C/svg%3E">
 <title>Emojicat — emoji character builder</title>
-<link rel="stylesheet" href="css/style.css">
+<script>
+  /* The one build stamp. Bump it on every deploy: each asset below is requested with
+     it, so a new deploy is a new URL and no cache, however stubborn, can hand back the
+     old file. document.write keeps the stylesheet render-blocking and the scripts in
+     order, and works from file:// like everything else here. */
+  var EMOJICAT_BUILD = '2026-12-27d';
+  document.write('<link rel="stylesheet" href="css/style.css?v=' + EMOJICAT_BUILD + '">');
+</script>
+<noscript><link rel="stylesheet" href="css/style.css"></noscript>
 </head>
 <body>
 
@@ -175,16 +183,11 @@
 <input type="file" id="fileInput" accept="application/json,.emojicat,.json" hidden>
 <input type="file" id="imgInput" accept="image/*" hidden>
 
-<script src="js/emoji-data.js"></script>
-<script src="js/util.js"></script>
-<script src="js/emoji-render.js"></script>
-<script src="js/store.js"></script>
-<script src="js/renderer.js"></script>
-<script src="js/picker.js"></script>
-<script src="js/layers.js"></script>
-<script src="js/inspector.js"></script>
-<script src="js/dialogs.js"></script>
-<script src="js/mobile.js"></script>
-<script src="js/app.js"></script>
+<script>
+  /* load order is dependency order */
+  ['emoji-data', 'util', 'emoji-render', 'store', 'renderer', 'picker', 'layers', 'inspector', 'dialogs', 'mobile', 'app'].forEach(function (name) {
+    document.write('<script src="js/' + name + '.js?v=' + EMOJICAT_BUILD + '"><\/script>');
+  });
+</script>
 </body>
 </html>

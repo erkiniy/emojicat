@@ -7,9 +7,8 @@
 
   const SNAP_PX = 7;        // screen px before a snap kicks in
 
-  /* Bumped by hand on each deploy, so a screenshot of the More sheet says which
-     build a phone is actually running — a Home Screen install caches hard. */
-  const BUILD = '2026-12-27c';
+  /* The stamp is set once, in index.html, and every asset URL carries it. */
+  const BUILD = window.EMOJICAT_BUILD || 'dev';
 
   const App = {
     BUILD: BUILD,
@@ -61,6 +60,7 @@
       }, 120);
       window.addEventListener('resize', onResize);
       window.addEventListener('load', onResize);
+      this.watchForUpdates();
       window.addEventListener('orientationchange', onResize);
       /* iOS shrinks the visual viewport for the keyboard without always firing a
          window resize, and the stage can come back a different size afterwards. */
@@ -777,6 +777,70 @@
       Store.doc.name = U.$('#docName').value.trim() || 'Untitled';
       const ok = Store.saveProject();
       U.toast(ok ? 'Saved “' + Store.doc.name + '”' : 'Storage unavailable — use Open ▸ Export file');
+    },
+
+    /* ── updates ────────────────────────────────────────────────────── */
+    /**
+     * A Home Screen install is resumed from memory far more often than it is
+     * loaded, and the host lets browsers reuse every file for ten minutes, so a
+     * phone can sit on an old build indefinitely. Ask the server which build it
+     * has, on launch and whenever the app comes back to the front.
+     *
+     * This is the one network request the app makes, and only when it is served:
+     * from file:// there is nothing to update from, and fetch is blocked anyway.
+     */
+    watchForUpdates() {
+      if (!/^https?:$/.test(location.protocol) || !window.fetch) return;
+      const touch = () => { this._touched = true; };
+      document.addEventListener('pointerdown', touch, { capture: true, once: true });
+      document.addEventListener('keydown', touch, { capture: true, once: true });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') this.checkForUpdate(false);
+      });
+      this.checkForUpdate(false);
+    },
+
+    /** `manual` is the menu button: it answers even when there is nothing new. */
+    checkForUpdate(manual) {
+      if (!/^https?:$/.test(location.protocol) || !window.fetch) {
+        if (manual) U.toast('Updates only apply to the hosted copy');
+        return;
+      }
+      const now = Date.now();
+      if (!manual && now - (this._lastCheck || 0) < 60000) return;
+      this._lastCheck = now;
+      fetch('index.html?cb=' + now, { cache: 'no-store' })
+        .then(r => (r.ok ? r.text() : ''))
+        .then(html => {
+          const m = /EMOJICAT_BUILD\s*=\s*'([^']+)'/.exec(html);
+          if (!m) { if (manual) U.toast('Could not check for updates'); return; }
+          if (m[1] === BUILD) { if (manual) U.toast('Up to date \u00B7 build ' + BUILD); return; }
+          this.offerUpdate(m[1], manual);
+        })
+        .catch(() => { if (manual) U.toast('Could not reach the server'); });
+    },
+
+    offerUpdate(build, manual) {
+      let already = null;
+      try { already = sessionStorage.getItem('emojicat.updatedTo'); } catch (e) { /* private mode */ }
+      /* nothing on the canvas has been touched yet, or the user asked: just take it.
+         Never twice for the same build, so a server that lags cannot cause a loop. */
+      if ((manual || !this._touched) && already !== build) { this.applyUpdate(build); return; }
+
+      if (this._updateBar) this._updateBar.remove();
+      this._updateBar = U.el('div', { class: 'update-bar' }, [
+        U.el('span', { text: 'A new version is ready' }),
+        U.el('button', { class: 'btn sm primary', text: 'Reload', onclick: () => this.applyUpdate(build) }),
+        U.el('button', { class: 'btn sm ghost', text: '\u2715', 'aria-label': 'Later', onclick: () => this._updateBar.remove() })
+      ]);
+      document.body.appendChild(this._updateBar);
+    },
+
+    /** Reload at an address no cache has seen; the open document is saved first. */
+    applyUpdate(build) {
+      Store.flush();
+      try { sessionStorage.setItem('emojicat.updatedTo', build); } catch (e) { /* private mode */ }
+      location.replace(location.pathname + '?v=' + encodeURIComponent(build));
     },
 
     /* ── pictures dropped or pasted ─────────────────────────────────── */

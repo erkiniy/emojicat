@@ -363,6 +363,13 @@
     }, 450),
     _warnedQuota: false,
 
+    /** Write the open document now, without waiting for the autosave delay. */
+    flush() {
+      try {
+        U.storage.set(KEY_CURRENT, JSON.stringify({ doc: Store.doc, projectId: Store.projectId, at: Date.now() }));
+      } catch (e) { /* nothing more to try */ }
+    },
+
     restoreAutosave() {
       const raw = U.storage.get(KEY_CURRENT);
       if (!raw) return false;

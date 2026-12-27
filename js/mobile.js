@@ -362,6 +362,7 @@
         { label: 'Undo', fn: () => Store.undo() },
         { label: 'Redo', fn: () => Store.redo() },
         { label: 'Fit to screen', fn: () => { this.close(); Renderer.fit(App.stage); } },
+        { label: 'Check for update', fn: () => { this.close(); App.checkForUpdate(true); } },
         { label: 'Open…', fn: tap('btnOpen') },
         { label: 'Save', fn: tap('btnSave') },
         { label: 'Export PNG', primary: true, fn: tap('btnExport') }

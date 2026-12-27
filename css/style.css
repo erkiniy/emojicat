@@ -625,3 +625,11 @@ body.dragging-emoji .sheet-backdrop{pointer-events:none}
 .ink-dot.auto{background:linear-gradient(135deg,#000 0 50%,#fff 50% 100%);color:transparent}
 .ink-dot.on{box-shadow:0 0 0 2px var(--bg-2),0 0 0 4px var(--accent)}
 .yt-sym{font-size:19px;font-weight:600}
+
+/* ───────────────────────── update notice ───────────────────────── */
+.update-bar{
+  position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--sat) + 62px);z-index:95;
+  display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:999px;
+  background:var(--bg-4);border:1px solid var(--line);box-shadow:var(--shadow);
+  color:var(--txt);font-size:13px;white-space:nowrap;
+}

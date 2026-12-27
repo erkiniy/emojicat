@@ -16,9 +16,11 @@ dependencies.** Every design decision follows from this:
 - **No ES modules.** `file://` blocks them. Each file is an IIFE that hangs one global
   off `window` (`U`, `Store`, `Renderer`, `Picker`, `Layers`, `Inspector`, `Dialogs`,
   `Mobile`, `App`, `EmojiRender`). Load order in `index.html` is the dependency order —
-  adding a file means adding a `<script>` tag there.
-- **No `fetch`/XHR at runtime.** `file://` blocks those too. Data is either inlined
-  (`js/emoji-data.js`) or read through `FileReader` from a user-picked file.
+  adding a file means adding its name to the loader list at the bottom of that file.
+- **No `fetch`/XHR for anything the app needs.** `file://` blocks those too. Data is
+  either inlined (`js/emoji-data.js`) or read through `FileReader` from a user-picked
+  file. The single exception is the update check (`App.checkForUpdate`), which runs only
+  when the page is served and is allowed to fail.
 - **No npm, no bundler, no framework, no tests.** Don't introduce any without asking.
 
 ## Commands
@@ -33,6 +35,13 @@ node --check js/app.js          # or: for f in js/*.js; do node --check "$f"; do
 
 Deployment is GitHub Pages from the `main` branch root: `git push` is the deploy, and
 there is no workflow file or build step to keep working.
+
+**Bump `EMOJICAT_BUILD` in `index.html` on every deploy.** It is the one build stamp:
+`index.html` writes the stylesheet and script tags with `?v=<stamp>`, so a new stamp is a
+new URL for every asset, and `App.BUILD` shows it in the phone menu. Pages lets browsers
+reuse files for ten minutes and a Home Screen install resumes from memory, so without a
+new stamp phones keep running the old build; with one, the running app notices (on launch
+and on returning to the front), then reloads itself or offers to.
 
 Caching bites hard while iterating — a plain reload often serves stale JS/CSS. Hard
 reload, or append a query string. **Always verify changes in a real browser**: there is
