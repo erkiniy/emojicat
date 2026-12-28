@@ -187,6 +187,7 @@
         weight: 700, italic: false, color: '#ffffff',
         stroke: 6, strokeColor: '#000000',
         thick: 0,            // extra weight in the fill colour, as a fraction of the size
+        bg: '',              // '' | 'light' | 'dark': a box behind each line
         tracking: 0,
         sx: 1, sy: 1, rotation: 0, opacity: 1, visible: true, locked: false,
         flipX: false, flipY: false, groupId: null

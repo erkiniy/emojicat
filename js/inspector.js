@@ -348,6 +348,10 @@
           this.color('Colour', () => l.color, v => l.color = v),
           this.slider('Outline', () => l.stroke || 0, v => l.stroke = v, 0, 40, 1, v => Math.round(v) + 'px'),
           this.color('Outline', () => l.strokeColor, v => l.strokeColor = v),
+          this.row('Background', U.el('select', {
+            onchange: e => Store.act(() => { l.bg = e.target.value; })
+          }, [['', 'None'], ['light', 'Light'], ['dark', 'Dark']].map(o =>
+            U.el('option', { value: o[0], text: o[1], selected: (l.bg || '') === o[0] })))),
           U.el('p', { class: 'note', text: 'Drop shadow and glow live in Effects below.' })
         ]));
       }

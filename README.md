@@ -101,7 +101,8 @@ stretching lives in `W×` / `H×` under Style.
 **Text** is typed in a full-screen entry with the phone's own keyboard, emoji keyboard
 included: pick a colour from the row of dots (it scrolls sideways, and the rainbow dot
 at the end opens the system picker for any colour), cycle the font with `Aa`, switch the
-outline on or off, then `Done`. Type a single emoji and it lands as an emoji layer rather than a
+outline on or off, and tap the boxed `A` to put the text on a background — none, light or
+dark, a rounded box behind each line that joins up between lines — then `Done`. Type a single emoji and it lands as an emoji layer rather than a
 text — the quickest way to add the pieces a character is built from. The keyboard shows
 your phone's emoji while you type; on the canvas they are drawn from the Android set.
 
@@ -209,7 +210,7 @@ left off its palette.
 Two different things, because they are useful for different jobs:
 
 **Text layers** (`Add text`, or <kbd>T</kbd>) are real text — a font, colour, a thick
-outline and tracking — for captions, names and the kind of chunky title text that goes
+outline, tracking and an optional light or dark background box — for captions, names and the kind of chunky title text that goes
 over a character. Shadows and glows come from the Effects section, same as for emoji. They transform exactly like emoji layers.
 
 **Emoji word art** (`Word art…`) builds letters *out of* emoji. Type a word, pick a

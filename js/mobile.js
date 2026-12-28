@@ -15,6 +15,8 @@
 
   /* colour dots offered while typing */
   const TX_COLORS = U.PALETTE;
+  const TX_BGS = ['', 'light', 'dark'];
+  const TX_BG_NAMES = { '': 'none', light: 'light', dark: 'dark' };
 
   const Mobile = {
     active: null,
@@ -202,9 +204,15 @@
         this.txState.font = fonts[(at + 1) % fonts.length][0];
       });
       U.$('#txOutline').onclick = keep(() => { this.txState.outline = !this.txState.outline; });
+      /* none, light, dark, round again; a box and an outline fight, so a box drops the outline */
+      U.$('#txBg').onclick = keep(() => {
+        const s = this.txState;
+        s.bg = TX_BGS[(TX_BGS.indexOf(s.bg || '') + 1) % TX_BGS.length];
+        if (s.bg) s.outline = false;
+      });
       U.$('#txDone').onclick = () => this.closeText(true);
       U.$('#txCancel').onclick = () => this.closeText(false);
-      this.txInput.addEventListener('input', () => this.growText());
+      this.txInput.addEventListener('input', () => { this.growText(); this.paintMirror(); });
 
       /* the keyboard covers the bottom of the layout viewport without resizing it,
          so the entry follows the visual viewport to keep the colours above the keys */
@@ -232,8 +240,8 @@
       const fonts = Inspector.FONTS;
       this.txLayer = layer || null;
       this.txState = layer
-        ? { color: layer.color || '#ffffff', font: layer.font, outline: (layer.stroke || 0) > 0 }
-        : Object.assign({ color: '#ffffff', font: fonts[0][0], outline: true }, this._lastText || {});
+        ? { color: layer.color || '#ffffff', font: layer.font, outline: (layer.stroke || 0) > 0, bg: layer.bg || '' }
+        : Object.assign({ color: '#ffffff', font: fonts[0][0], outline: true, bg: '' }, this._lastText || {});
       this.txState.outlineWas = this.txState.outline;
       this.txInput.value = layer ? layer.text : '';
       this.tx.hidden = false;
@@ -254,9 +262,33 @@
       inp.style.webkitTextStroke = s.outline ? '3px ' + this.contrast(s.color) : '0';
       U.$('#txFont').style.fontFamily = font;
       U.$('#txOutline').classList.toggle('on', s.outline);
+      const bgBtn = U.$('#txBg');
+      bgBtn.classList.toggle('bg-light', s.bg === 'light');
+      bgBtn.classList.toggle('bg-dark', s.bg === 'dark');
+      bgBtn.setAttribute('aria-label', 'Background: ' + TX_BG_NAMES[s.bg || '']);
+      this.paintMirror();
       const listed = TX_COLORS.indexOf(String(s.color).toLowerCase()) >= 0;
       U.$$('.tx-dot', this.tx).forEach(d => d.classList.toggle('on',
         d.dataset.color ? d.dataset.color === String(s.color).toLowerCase() : !listed));
+    },
+
+    /** Draw the background boxes under the typed text, line by line as it wraps. */
+    paintMirror() {
+      const m = U.$('#txMirror'), inp = this.txInput, s = this.txState;
+      if (!m || !s) return;
+      m.textContent = '';
+      const fill = Renderer.TEXT_BG[s.bg];
+      if (!fill) return;
+      const cs = getComputedStyle(inp);
+      m.style.fontFamily = cs.fontFamily;
+      m.style.fontSize = cs.fontSize;
+      m.style.fontWeight = cs.fontWeight;
+      m.style.lineHeight = cs.lineHeight;
+      inp.value.split('\n').forEach((line, i) => {
+        if (i) m.appendChild(document.createTextNode('\n'));
+        if (line.trim()) m.appendChild(U.el('span', { text: line, style: { background: fill } }));
+        else m.appendChild(document.createTextNode(line));
+      });
     },
 
     growText() {
@@ -281,7 +313,7 @@
       if (!commit) return;
 
       /* only a brand-new text sets the style the next one starts with */
-      if (!l) this._lastText = { color: s.color, font: s.font, outline: s.outline };
+      if (!l) this._lastText = { color: s.color, font: s.font, outline: s.outline, bg: s.bg || '' };
       const font = s.font;
       const title = t => t.split('\n')[0].slice(0, 22) || 'Text';
 
@@ -293,6 +325,7 @@
           l.name = title(text);
           l.color = s.color;
           l.font = font;
+          l.bg = s.bg || '';
           /* an outline set by hand in Style survives an edit that did not toggle it */
           if (s.outline !== s.outlineWas) this.setOutline(l, s);
           else if (l.stroke > 0) l.strokeColor = this.contrast(s.color);
@@ -310,6 +343,7 @@
       nl.name = title(text);
       nl.color = s.color;
       nl.font = font;
+      nl.bg = s.bg || '';
       /* a long line starts out fitting the canvas rather than running off its edge */
       const room = Store.doc.width * 0.84, wide = Renderer.localBox(nl).w;
       if (wide > room) nl.size = Math.max(24, Math.floor(nl.size * room / wide));

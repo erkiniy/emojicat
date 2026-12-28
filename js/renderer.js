@@ -14,6 +14,10 @@
   const TOUCH_MIN = 30;      // least half-size of that frame, so its corners never crowd a small item
   const RING = 16;           // silhouette copies used to draw a sticker outline
   const EMOJI_ADVANCE = 1.06; // width of an emoji picture inside text, in ems
+  /* a text's background box, after the Telegram story editor: 75% white or black,
+     a quarter of an em either side of each line, corners a fifth of the line height */
+  const TEXT_BG = { light: 'rgba(255,255,255,0.75)', dark: 'rgba(0,0,0,0.75)' };
+  const TEXT_BG_PAD = 0.24;
 
   /* Reused scratch canvases for the effects that need an offscreen pass. */
   const scratch = [0, 1, 2].map(() => document.createElement('canvas'));
@@ -147,7 +151,8 @@
       ctx.restore();
       const lh = l.size * 1.16;
       const pad = (l.stroke || 0) + (l.thick || 0) * l.size;
-      return { w: Math.max(w + pad, 4), h: Math.max(lines.length * lh + pad, 4) };
+      const bgPad = TEXT_BG[l.bg] ? 2 * TEXT_BG_PAD * l.size : 0;
+      return { w: Math.max(w + Math.max(pad, bgPad), 4), h: Math.max(lines.length * lh + pad, 4) };
     },
 
     /**
@@ -421,9 +426,21 @@
       const lh = l.size * 1.16;
       const tracking = l.tracking || 0;
       const y0 = -((lines.length - 1) * lh) / 2;
+      const laid = lines.map(line => this.layoutLine(ctx, line, l.size));
+
+      if (TEXT_BG[l.bg]) {
+        const padX = TEXT_BG_PAD * l.size;
+        const boxes = lines.map((line, i) => {
+          if (!line.trim()) return null;
+          const w = this.lineWidth(laid[i], tracking) + padX * 2;
+          return { w: w, y: y0 + i * lh - lh / 2, h: lh };
+        });
+        ctx.fillStyle = TEXT_BG[l.bg];
+        this.textBackground(ctx, boxes, lh * 0.2);
+      }
 
       lines.forEach((line, i) => {
-        const parts = this.layoutLine(ctx, line, l.size);
+        const parts = laid[i];
         let x = -this.lineWidth(parts, tracking) / 2;
         const y = y0 + i * lh;
         /* `thick` fattens the glyph in its own colour: system fonts have no bold for
@@ -454,6 +471,64 @@
           x += p.w + tracking;
         });
       });
+    },
+
+    /**
+     * One shape behind every line of a centred text: a rounded box per line, joined
+     * where lines touch. Lines of nearly the same width are evened out first, then each
+     * step between a narrow line and a wide one gets square corners on the narrow side
+     * and an inward curve on the wide one, so the shape reads as one piece of paper.
+     * Every part is drawn clockwise into one path, so the overlaps fill only once and a
+     * see-through colour stays even.
+     */
+    textBackground(ctx, boxes, r) {
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (let i = 1; i < boxes.length; i++) {
+          const a = boxes[i - 1], b = boxes[i];
+          if (!a || !b || a.w === b.w) continue;
+          if (Math.abs(a.w - b.w) / 2 < r * 2.5) { a.w = b.w = Math.max(a.w, b.w); changed = true; }
+        }
+      }
+
+      const rounded = (x, y, w, h) => {
+        const k = Math.min(r, w / 2, h / 2);
+        ctx.moveTo(x + k, y);
+        ctx.arcTo(x + w, y, x + w, y + h, k);
+        ctx.arcTo(x + w, y + h, x, y + h, k);
+        ctx.arcTo(x, y + h, x, y, k);
+        ctx.arcTo(x, y, x + w, y, k);
+        ctx.closePath();
+      };
+
+      ctx.beginPath();
+      boxes.forEach(b => { if (b) rounded(-b.w / 2, b.y, b.w, b.h); });
+      for (let i = 1; i < boxes.length; i++) {
+        const a = boxes[i - 1], b = boxes[i];
+        if (!a || !b) continue;
+        const j = b.y;
+        if (a.w === b.w) {
+          const L = -a.w / 2, R = a.w / 2;
+          ctx.rect(L, j - r, r, r * 2);
+          ctx.rect(R - r, j - r, r, r * 2);
+        } else if (a.w < b.w) {
+          /* the upper line is the narrow one: curves sit above the join */
+          const L = -a.w / 2, R = a.w / 2;
+          ctx.rect(L, j - r, r, r);
+          ctx.rect(R - r, j - r, r, r);
+          ctx.moveTo(L, j); ctx.lineTo(L - r, j); ctx.arc(L - r, j - r, r, Math.PI / 2, 0, true); ctx.closePath();
+          ctx.moveTo(R, j - r); ctx.arc(R + r, j - r, r, Math.PI, Math.PI / 2, true); ctx.lineTo(R, j); ctx.closePath();
+        } else {
+          /* the lower line is the narrow one: curves sit below the join */
+          const L = -b.w / 2, R = b.w / 2;
+          ctx.rect(L, j, r, r);
+          ctx.rect(R - r, j, r, r);
+          ctx.moveTo(L - r, j); ctx.lineTo(L, j); ctx.lineTo(L, j + r); ctx.arc(L - r, j + r, r, 0, -Math.PI / 2, true); ctx.closePath();
+          ctx.moveTo(R, j); ctx.lineTo(R + r, j); ctx.arc(R + r, j + r, r, -Math.PI / 2, -Math.PI, true); ctx.lineTo(R, j); ctx.closePath();
+        }
+      }
+      ctx.fill('nonzero');
     },
 
     /* ── selection overlay ──────────────────────────────────────────── */
@@ -650,5 +725,6 @@
   };
 
   R.HANDLE = HANDLE;
+  R.TEXT_BG = TEXT_BG;
   global.Renderer = R;
 })(window);

@@ -19,7 +19,7 @@
      it, so a new deploy is a new URL and no cache, however stubborn, can hand back the
      old file. document.write keeps the stylesheet render-blocking and the scripts in
      order, and works from file:// like everything else here. */
-  var EMOJICAT_BUILD = '2026-12-27h';
+  var EMOJICAT_BUILD = '2026-12-28a';
   document.write('<link rel="stylesheet" href="css/style.css?v=' + EMOJICAT_BUILD + '">');
 </script>
 <noscript><link rel="stylesheet" href="css/style.css"></noscript>
@@ -162,10 +162,11 @@
     <div class="tx-tools">
       <button class="tx-tool" id="txFont" aria-label="Font">Aa</button>
       <button class="tx-tool" id="txOutline" aria-label="Outline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/></svg></button>
+      <button class="tx-tool tx-bg" id="txBg" aria-label="Background: none"><span class="tx-bg-ico" aria-hidden="true">A</span></button>
     </div>
     <button class="tx-done" id="txDone">Done</button>
   </div>
-  <div class="tx-field"><textarea id="txInput" rows="1" placeholder="Type something" autocomplete="off" autocapitalize="sentences" spellcheck="false"></textarea></div>
+  <div class="tx-field"><div class="tx-wrap"><div class="tx-mirror" id="txMirror" aria-hidden="true"></div><textarea id="txInput" rows="1" placeholder="Type something" autocomplete="off" autocapitalize="sentences" spellcheck="false"></textarea></div></div>
   <div class="tx-colors" id="txColors"></div>
 </div>
 
