@@ -15,8 +15,8 @@
 
   /* colour dots offered while typing */
   const TX_COLORS = U.PALETTE;
-  const TX_BGS = ['', 'light', 'dark'];
-  const TX_BG_NAMES = { '': 'none', light: 'light', dark: 'dark' };
+  const TX_BGS = ['', 'light', 'dark', 'fill'];
+  const TX_BG_NAMES = { '': 'none', light: 'light', dark: 'dark', fill: 'colour' };
 
   const Mobile = {
     active: null,
@@ -204,11 +204,37 @@
         this.txState.font = fonts[(at + 1) % fonts.length][0];
       });
       U.$('#txOutline').onclick = keep(() => { this.txState.outline = !this.txState.outline; });
-      /* none, light, dark, round again; a box and an outline fight, so a box drops the outline */
+      /* none, light, dark, colour, round again; each kind starts at its own opacity, and
+         a box and an outline fight, so a box drops the outline */
       U.$('#txBg').onclick = keep(() => {
         const s = this.txState;
         s.bg = TX_BGS[(TX_BGS.indexOf(s.bg || '') + 1) % TX_BGS.length];
+        s.bgAlpha = null;
         if (s.bg) s.outline = false;
+      });
+
+      /* a slider of our own: a range input would take focus and drop the keyboard */
+      const track = U.$('#txAlphaTrack');
+      const setAlpha = x => {
+        const r = track.getBoundingClientRect();
+        this.txState.bgAlpha = Math.round(U.clamp((x - r.left) / r.width, 0.05, 1) * 100) / 100;
+        this.paintText();
+      };
+      track.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+      track.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        try { track.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointer */ }
+        setAlpha(e.clientX);
+        const move = ev => setAlpha(ev.clientX);
+        const up = () => {
+          track.removeEventListener('pointermove', move);
+          track.removeEventListener('pointerup', up);
+          track.removeEventListener('pointercancel', up);
+          this.txInput.focus();
+        };
+        track.addEventListener('pointermove', move);
+        track.addEventListener('pointerup', up);
+        track.addEventListener('pointercancel', up);
       });
       U.$('#txDone').onclick = () => this.closeText(true);
       U.$('#txCancel').onclick = () => this.closeText(false);
@@ -227,6 +253,13 @@
       }
     },
 
+    /** The ink for text on a box of this colour: white unless the box is pale. */
+    inkOn(hex) {
+      const n = parseInt(String(hex || '#ffffff').replace('#', ''), 16) || 0;
+      const lum = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
+      return lum > 170 ? '#000000' : '#ffffff';
+    },
+
     /** Black on light colours, white on dark ones. */
     contrast(hex) {
       const n = parseInt(String(hex || '#ffffff').replace('#', ''), 16) || 0;
@@ -240,8 +273,13 @@
       const fonts = Inspector.FONTS;
       this.txLayer = layer || null;
       this.txState = layer
-        ? { color: layer.color || '#ffffff', font: layer.font, outline: (layer.stroke || 0) > 0, bg: layer.bg || '' }
-        : Object.assign({ color: '#ffffff', font: fonts[0][0], outline: true, bg: '' }, this._lastText || {});
+        ? {
+          /* on a colour box the one colour you pick is the box's, as in Telegram */
+          color: (layer.bg === 'fill' ? layer.bgColor : layer.color) || '#ffffff',
+          font: layer.font, outline: (layer.stroke || 0) > 0,
+          bg: layer.bg || '', bgAlpha: layer.bgAlpha == null ? null : layer.bgAlpha
+        }
+        : Object.assign({ color: '#ffffff', font: fonts[0][0], outline: true, bg: '', bgAlpha: null }, this._lastText || {});
       this.txState.outlineWas = this.txState.outline;
       this.txInput.value = layer ? layer.text : '';
       this.tx.hidden = false;
@@ -255,17 +293,34 @@
 
     paintText() {
       const s = this.txState, font = s.font, inp = this.txInput;
-      inp.style.color = s.color;
-      inp.style.caretColor = s.color;
+      const ink = s.bg === 'fill' ? this.inkOn(s.color) : s.color;
+      inp.style.color = ink;
+      inp.style.caretColor = ink;
       inp.style.fontFamily = font;
       inp.style.paintOrder = 'stroke fill';
-      inp.style.webkitTextStroke = s.outline ? '3px ' + this.contrast(s.color) : '0';
+      inp.style.webkitTextStroke = s.outline ? '3px ' + this.contrast(ink) : '0';
       U.$('#txFont').style.fontFamily = font;
       U.$('#txOutline').classList.toggle('on', s.outline);
       const bgBtn = U.$('#txBg');
       bgBtn.classList.toggle('bg-light', s.bg === 'light');
       bgBtn.classList.toggle('bg-dark', s.bg === 'dark');
+      bgBtn.classList.toggle('bg-fill', s.bg === 'fill');
+      const ico = bgBtn.firstElementChild;
+      ico.style.background = s.bg === 'fill' ? s.color : '';
+      ico.style.color = s.bg === 'fill' ? ink : '';
       bgBtn.setAttribute('aria-label', 'Background: ' + TX_BG_NAMES[s.bg || '']);
+
+      const alphaRow = U.$('#txAlpha');
+      alphaRow.hidden = !s.bg;
+      if (s.bg) {
+        const a = s.bgAlpha == null ? (s.bg === 'fill' ? 1 : 0.75) : s.bgAlpha;
+        const base = Renderer.textBgFill(s.bg, s.color, 1);
+        U.$('#txAlphaTrack').style.background = 'linear-gradient(to right,' + base.replace(/,1\)$/, ',0)') + ',' + base + '),' +
+          'repeating-conic-gradient(#8a8a8e 0 25%,#d8d8dc 0 50%) 0 0/14px 14px';
+        U.$('.tx-alpha-thumb').style.left = (a * 100) + '%';
+        U.$('.tx-alpha-thumb').style.background = base;
+        U.$('#txAlphaVal').textContent = Math.round(a * 100) + '%';
+      }
       this.paintMirror();
       const listed = TX_COLORS.indexOf(String(s.color).toLowerCase()) >= 0;
       U.$$('.tx-dot', this.tx).forEach(d => d.classList.toggle('on',
@@ -277,7 +332,7 @@
       const m = U.$('#txMirror'), inp = this.txInput, s = this.txState;
       if (!m || !s) return;
       m.textContent = '';
-      const fill = Renderer.TEXT_BG[s.bg];
+      const fill = Renderer.textBgFill(s.bg, s.color, s.bgAlpha);
       if (!fill) return;
       const cs = getComputedStyle(inp);
       m.style.fontFamily = cs.fontFamily;
@@ -313,7 +368,14 @@
       if (!commit) return;
 
       /* only a brand-new text sets the style the next one starts with */
-      if (!l) this._lastText = { color: s.color, font: s.font, outline: s.outline, bg: s.bg || '' };
+      if (!l) this._lastText = { color: s.color, font: s.font, outline: s.outline, bg: s.bg || '', bgAlpha: s.bgAlpha };
+      /* a colour box takes the picked colour, and its text the ink that reads on it */
+      const paint = t => {
+        t.bg = s.bg || '';
+        t.bgAlpha = s.bgAlpha == null ? null : s.bgAlpha;
+        if (t.bg === 'fill') { t.bgColor = s.color; t.color = this.inkOn(s.color); }
+        else t.color = s.color;
+      };
       const font = s.font;
       const title = t => t.split('\n')[0].slice(0, 22) || 'Text';
 
@@ -323,12 +385,11 @@
         Store.act(() => {
           l.text = text;
           l.name = title(text);
-          l.color = s.color;
           l.font = font;
-          l.bg = s.bg || '';
+          paint(l);
           /* an outline set by hand in Style survives an edit that did not toggle it */
           if (s.outline !== s.outlineWas) this.setOutline(l, s);
-          else if (l.stroke > 0) l.strokeColor = this.contrast(s.color);
+          else if (l.stroke > 0) l.strokeColor = this.contrast(l.color);
         });
         return;
       }
@@ -341,9 +402,8 @@
       const p = this.visibleCentre();
       const nl = Store.newTextLayer(text, p.x, p.y);
       nl.name = title(text);
-      nl.color = s.color;
       nl.font = font;
-      nl.bg = s.bg || '';
+      paint(nl);
       /* a long line starts out fitting the canvas rather than running off its edge */
       const room = Store.doc.width * 0.84, wide = Renderer.localBox(nl).w;
       if (wide > room) nl.size = Math.max(24, Math.floor(nl.size * room / wide));

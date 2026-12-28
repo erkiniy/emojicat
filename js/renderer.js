@@ -14,9 +14,10 @@
   const TOUCH_MIN = 30;      // least half-size of that frame, so its corners never crowd a small item
   const RING = 16;           // silhouette copies used to draw a sticker outline
   const EMOJI_ADVANCE = 1.06; // width of an emoji picture inside text, in ems
-  /* a text's background box, after the Telegram story editor: 75% white or black,
-     a quarter of an em either side of each line, corners a fifth of the line height */
-  const TEXT_BG = { light: 'rgba(255,255,255,0.75)', dark: 'rgba(0,0,0,0.75)' };
+  /* a text's background box, after the Telegram story editor: white or black at 75%,
+     or a colour of its own at full strength, until the opacity is changed; a quarter of
+     an em either side of each line, corners a fifth of the line height */
+  const TEXT_BG_BASE = { light: '#ffffff', dark: '#000000' };
   const TEXT_BG_PAD = 0.24;
 
   /* Reused scratch canvases for the effects that need an offscreen pass. */
@@ -151,7 +152,7 @@
       ctx.restore();
       const lh = l.size * 1.16;
       const pad = (l.stroke || 0) + (l.thick || 0) * l.size;
-      const bgPad = TEXT_BG[l.bg] ? 2 * TEXT_BG_PAD * l.size : 0;
+      const bgPad = this.textBgFill(l.bg, l.bgColor, l.bgAlpha) ? 2 * TEXT_BG_PAD * l.size : 0;
       return { w: Math.max(w + Math.max(pad, bgPad), 4), h: Math.max(lines.length * lh + pad, 4) };
     },
 
@@ -428,14 +429,15 @@
       const y0 = -((lines.length - 1) * lh) / 2;
       const laid = lines.map(line => this.layoutLine(ctx, line, l.size));
 
-      if (TEXT_BG[l.bg]) {
+      const bgFill = this.textBgFill(l.bg, l.bgColor, l.bgAlpha);
+      if (bgFill) {
         const padX = TEXT_BG_PAD * l.size;
         const boxes = lines.map((line, i) => {
           if (!line.trim()) return null;
           const w = this.lineWidth(laid[i], tracking) + padX * 2;
           return { w: w, y: y0 + i * lh - lh / 2, h: lh };
         });
-        ctx.fillStyle = TEXT_BG[l.bg];
+        ctx.fillStyle = bgFill;
         this.textBackground(ctx, boxes, lh * 0.2);
       }
 
@@ -471,6 +473,15 @@
           x += p.w + tracking;
         });
       });
+    },
+
+    /** The CSS colour of a text's background box, or null when it has none. */
+    textBgFill(bg, colour, alpha) {
+      const base = bg === 'fill' ? (colour || '#ffffff') : TEXT_BG_BASE[bg];
+      if (!base) return null;
+      const a = alpha == null ? (bg === 'fill' ? 1 : 0.75) : U.clamp(alpha, 0, 1);
+      const n = parseInt(String(base).replace('#', '').slice(0, 6), 16) || 0;
+      return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
     },
 
     /**
@@ -725,6 +736,5 @@
   };
 
   R.HANDLE = HANDLE;
-  R.TEXT_BG = TEXT_BG;
   global.Renderer = R;
 })(window);

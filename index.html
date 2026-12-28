@@ -19,7 +19,7 @@
      it, so a new deploy is a new URL and no cache, however stubborn, can hand back the
      old file. document.write keeps the stylesheet render-blocking and the scripts in
      order, and works from file:// like everything else here. */
-  var EMOJICAT_BUILD = '2026-12-28a';
+  var EMOJICAT_BUILD = '2026-12-28b';
   document.write('<link rel="stylesheet" href="css/style.css?v=' + EMOJICAT_BUILD + '">');
 </script>
 <noscript><link rel="stylesheet" href="css/style.css"></noscript>
@@ -167,6 +167,11 @@
     <button class="tx-done" id="txDone">Done</button>
   </div>
   <div class="tx-field"><div class="tx-wrap"><div class="tx-mirror" id="txMirror" aria-hidden="true"></div><textarea id="txInput" rows="1" placeholder="Type something" autocomplete="off" autocapitalize="sentences" spellcheck="false"></textarea></div></div>
+  <div class="tx-alpha" id="txAlpha" hidden>
+    <span class="tx-alpha-label">Opacity</span>
+    <div class="tx-alpha-track" id="txAlphaTrack"><div class="tx-alpha-thumb"></div></div>
+    <span class="tx-alpha-val" id="txAlphaVal">75%</span>
+  </div>
   <div class="tx-colors" id="txColors"></div>
 </div>
 

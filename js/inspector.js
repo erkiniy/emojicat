@@ -349,9 +349,20 @@
           this.slider('Outline', () => l.stroke || 0, v => l.stroke = v, 0, 40, 1, v => Math.round(v) + 'px'),
           this.color('Outline', () => l.strokeColor, v => l.strokeColor = v),
           this.row('Background', U.el('select', {
-            onchange: e => Store.act(() => { l.bg = e.target.value; })
-          }, [['', 'None'], ['light', 'Light'], ['dark', 'Dark']].map(o =>
+            onchange: e => {
+              Store.act(() => {
+                l.bg = e.target.value;
+                l.bgAlpha = null;
+                if (l.bg === 'fill' && !l.bgColor) l.bgColor = '#8e2d57';
+              });
+              this.build();         // the colour and opacity rows depend on the kind
+            }
+          }, [['', 'None'], ['light', 'Light'], ['dark', 'Dark'], ['fill', 'Colour']].map(o =>
             U.el('option', { value: o[0], text: o[1], selected: (l.bg || '') === o[0] })))),
+          ...(l.bg === 'fill' ? [this.color('Box colour', () => l.bgColor || '#ffffff', v => l.bgColor = v)] : []),
+          ...(l.bg ? [this.slider('Box opacity',
+            () => l.bgAlpha == null ? (l.bg === 'fill' ? 1 : 0.75) : l.bgAlpha,
+            v => l.bgAlpha = v, 0.05, 1, 0.01, v => Math.round(v * 100) + '%')] : []),
           U.el('p', { class: 'note', text: 'Drop shadow and glow live in Effects below.' })
         ]));
       }
